@@ -1,0 +1,29 @@
+Start of the engine for the app, OPPO Find X9 Pro, on battery with the display off, 25 and 26 December 2026.
+CONTEXT=32768 MAIN=64 LEFT=1000, chat GRAMS 256 1250 serve. Seconds of the program's own clock. The phone may sleep for 1 or 2 s more.
+
+                                                before    after
+tables of words                                 1.9-2.2   }
+networks for replies and the drafter            17.9      }
+networks for prompts, loading and showing       17.0      }
+constants and buffers of all layers             5.1       }  (at once with the next two)
+experts, 64 a layer                             1.2       }
+more experts                                    6.8-12.2  }
+until it serves                                 52-55     14.5, 14.8, 15.3, 16.1, 16.9, 17.4, 18.9 (25.6 before `press` had a limit)
+places a layer afterwards                       98, 99    114 to 156
+MiB available afterwards                        1,490     1,500 to 1,620
+
+Where the time went before, by a clock around each call:
+  search of the heap for the copies of 26 networks       19.7 s
+  inputs and outputs of 14 networks                      7.6 s, 5 ms each
+  buffers of all layers shown to the networks            3.9 s, 18 ms each
+Afterwards all 26 networks are loaded after 3.3 to 4.5 s, search included. Inputs, outputs and the layers' buffers take 4.1 to 4.4 s
+together, the networks for prompts 2.4 to 3.1 s, and to show the experts that were added 2.6 to 3.1 s.
+One input set to a buffer of 1, 4, 16, 64 MB: 0.87, 1.34, 4.94, 16.9 ms, the same with four threads, which take turns.
+
+Android closed no app during the last starts. While a program took 1.5 GB in 3 s in the middle of a reply, it closed none. In a run before that,
+with three such grabs, it closed 20 apps that nobody used, and none in use.
+
+A chat of 20,000 tokens, another one of 1,687, and the first one again with 99 more:
+  read from the start                 85.8 s
+  put away, taken out                 0.64 s, then 1.4 s until it reads the 99 new tokens, which takes 2.7 s
+  after a new start of the engine     the same 40 words

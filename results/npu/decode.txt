@@ -1,0 +1,327 @@
+WRITING A REPLY FASTER, the whole model on the phone, npu/steps.py, npu/steps.h, npu/spread.py
+24 December 2026, OPPO Find X9 Pro, MT6993. Always the most likely word.
+
+COMPARE VERSIONS ON FIXED TEXT ONLY
+Every version of the weights writes another reply, and replies differ by up to a factor of 1.7 in how well the drafter guesses
+them. One version got 4.63 tokens a pass on their app's passage and another 2.73, only because the text was different. With a
+recorded reply behind the prompt, chat.cpp follows it word for word, and then only speed and guesses count.
+
+THE SAME RECORDED REPLIES, 170 words each, tokens/s and tokens a pass
+                                            app           Chinese       maths         code          C++
+23 December                                 31.8          25.7          44.3          38.5          34.3
+24 December, morning, 188 experts a layer   52.3          40.0          58.3 (5.12)   44.9 (4.02)   46.9
+afternoon, 240 experts a layer, runs without swapping, 2 to 4 each. In a slower spell Chinese gave 45.3:
+                                            55.3 to 59.3  50.4 to 55.1  67.5 to 71.1  57.1 to 64.9  50.7 to 51.2
+                                            (4.2)         (3.6 to 3.8)  (5.3)         (4.6 to 4.7)  (3.5)
+their table, 8 Elite Gen 5, 2-bit weights   up to 76.7 interactive, text not named; 58.3 for Chinese coding
+The same text once more in one session, with its experts in memory: app 67.1, Chinese 55.6 and 55.9.
+Hard texts, one run: email 34.0 to 36.5, trip 30.9, story 29.4. A pass of theirs takes 60 to 65 ms and gives 1.8 to 2.2 tokens.
+Until noon the phone charged with its display off. In the afternoon it ran on battery with the display on. Not yet measured with
+the final program while charging.
+
+MEMORY DECIDES HOW LONG THAT LASTS
+The numbers for 240 are from a phone with 8.2 to 8.7 GB available. In half of the runs with 224 to 240 places Android began to
+swap, other apps and our own program alike: of its 350 MB of private memory 4 to 40 stayed, 80,000 pages were read back in a
+run, and a pass took up to 180 ms. Free memory below about 600 MB is where that starts.
+three more causes, all gone: loading the networks after the experts needed 0.3 GB more for a moment. The allocator kept 0.2 GB
+of finished loads. The tables of words, 95 MB, could be swapped out, and now lie in a buffer like the NPU's, which cannot.
+The program now takes as many experts as leave the phone some 0.9 GB. Five texts together, app, Chinese, maths, code and C++,
+with 6.9 to 8.2 GB available before the start:
+188 places, 1.0 GB left: 48.9 tokens/s   200 places, 0.9 GB: 50.3   240 places, 0.3 to 0.5 GB, swapping: 47.9
+After a run it takes about a minute until the phone counts the memory as available again.
+
+IS IT STILL RIGHT?
+residual against exact arithmetic with the same weights, layers 0 to 6   0.002 to 0.005, for both prompts and replies
+words of two 200-word replies that exact arithmetic would choose          184 (92%) and 191 (96%) in the morning,
+                                                                          188 (94%) and 198 (99%) with three forms of experts
+
+HOW MANY SLOTS THE LARGEST NETWORK NEEDS
+Tokens left of a pass of 8 when a layer can take at most so many different experts, from recorded replies:
+36: 7.19, 62% of the passes lose some   38: 7.53, 41%   40: 7.79, 21%   42: 7.94, 6%   44: 7.99, 1%
+Of 7 tokens 36 slots leave 6.80 and 42 all. Until noon of 24 December the largest network had 36. With 12, 17 and 24 slots
+for four tokens and 18, 24, 30 and 42 for eight, two networks fewer in all, the same replies on the phone:
+                 app             Chinese         maths           code            C++
+36 slots         52.3            40.0            58.3 (5.12)     44.9 (4.02)     46.9            tokens/s (a pass)
+42 slots         57.5 (4.22)     44.2 (3.52)     58.5 (5.28)     51.6 (4.33)     45.2 (3.38)
+Each number is one run. Maths and code still wait 16 to 21 ms a pass for flash there.
+
+THE CPU'S SMALL JOBS IN A PASS, ms, each where the NPU waits for it
+                                                    before           after
+the next words' embeddings                          0.2 to 0.45      0.05      finer rows of usual words stay in memory
+starting the reads of n-grams, twice                0.2 to 0.3       0.03 to 0.15    one thread wakes the others
+waiting for them                                    0.05 to 0.45     0.13 to 0.30    asked for as soon as a guess is made
+choosing experts and writing the command lists      1.3              about 1.2 less  a second thread sees the scores in memory
+                                                                               before the driver returns, and does it then
+
+ONE STEP: the experts of a layer and the front of the next, medians in us, new experts in every run, alone
+                                                      DeltaNet   attention
+the networks of 23 December, 24 slots, 4 tokens       1320       1221
+20 slots, 6 tokens, the same graph                    1394       1334
+   a lane for each residual stream in the mixes and in the sum after the block   1188       1138
+   the same with matrices cut into parts for those lanes                          1142       1099      not used
+20 slots: 3 tokens 1102, 4 tokens 1135, 6 tokens 1186, 8 tokens 1254. 28 slots: 6 tokens 1356, 8 tokens 1435.
+So a token costs 34 us, an expert 21, an unused slot 10. In a pass a step takes 10 to 15% longer than alone.
+lanes for the sum after the experts    400 us slower
+DeltaNet's heads in four groups        no faster
+gate and up of an expert as one matrix, and three other layouts of the experts      within 2%
+20 experts in one core take 955 us whether their weights are real or 94% zeros. One core unpacks a million weights in 14 us.
+In four cores real ones take 605 us and nearly empty ones 477, so there memory counts too.
+
+HOW MANY TOKENS A PASS
+The drafter's confidence in a chain of guesses, and how often the chain was right in nine recorded replies:
+0.2 to 0.35: 20%   0.35 to 0.5: 38%   0.5 to 0.7: 52%   0.7 to 0.9: 81%   above 0.9: 97%
+From that and the times above, tokens/s to expect at a fixed 4, 6 or 8 tokens a pass, and with 4 or 8 chosen for each pass:
+app 49.9 54.5 56.7, 61.2    Chinese 48.5 53.9 51.3, 56.2    maths 62.4 73.7 86.9, 86.3    story 32.9 29.8 27.4, 33.6
+
+THE DRAFTER, tokens a pass with 4, 6 and 8 tokens checked
+                                                app              Chinese          maths
+eight rows, full precision, 24,576 words        2.58 2.96 3.18   2.28 2.60 2.65   3.31 4.22 5.12
+   and the words that the text has said         2.79 3.40 3.83   2.69 3.22 3.25   3.52 4.57 5.83
+65,536 words and those said                     2.88 3.48 3.93   2.79 3.44 3.56   3.60 4.69 6.04
+all 248,320 words                               2.90 3.48 3.99   2.93 3.52 3.69   3.60 4.69 6.04
+The CPU scores the words said, 4 to 62 of them outside the list. INT8 times INT8 gives the same guesses as full precision.
+Weights of the drafter, with the last list and the new word matrix, on the app's text: full precision 3.56 at 8 tokens,
+3.4 bits with spread errors 3.60, 2.9 bits rounded one by one 3.40, 2.6 bits with spread errors 3.36.
+It takes 4.6 ms alone with its largest matrices cut in two, 5.1 without, and 3.8 before with four rows and the short list.
+
+WHAT A STEP WAITS FOR, medians in us
+                                             4 tokens, 17 slots    8 tokens, 24 slots
+alone, weights that are 94% zeros            857                   1035
+in replies, real weights, all layers in turn 1224 and 1222         1479 and 1495
+In replies one more slot costs 19 to 22 us and one more token 25 to 40. More than a quarter of the time is weights that
+arrive from memory, some 16 MB for the large matrices and 0.8 for each expert.
+
+WEIGHTS WITH SPREAD ERRORS (GPTQ), npu/spread.py. Error of a matrix's result on texts that were left out, layer 2
+                 one by one           spread, about the same bits and fewer
+attn.down        2.93 bits 0.082      2.97 0.042   2.59 0.054   2.10 0.077
+delta.qkv        2.94 bits 0.086      2.98 0.064   2.60 0.084   2.14 0.118
+delta.out        3.33 bits 0.096      3.35 0.059   2.95 0.078   2.52 0.107
+expert 17, gate  2.13 bits 0.185      2.17 0.131   1.81 0.170   1.57 0.218
+The whole model on four texts that were not used, 816 tokens. The original weights have a loss of 0.665.
+large matrices   experts                         loss    same first choice   divergence
+2.99 bits        2.13 bits                       0.629   82.1%               0.306      until now
+2.99             1.79, rounded one by one        0.702   78.6%               0.411
+2.58, spread     2.13                            0.639   83.0%               0.302      in use
+2.99             1.82, spread                    0.651   81.2%               0.373
+2.58, spread     1.82, spread                    0.664   80.4%               0.370
+These were fitted to 4,000 tokens of chat and 19,000 of encyclopedia in 16 languages. In layers 13 and 30, 3,000 tokens of
+chat taught the experts as much as 19,000 of encyclopedia.
+
+THE SECOND ROUND, fitted to 17,500 tokens of chat, 8,000 of encyclopedia and 3,000 others. Same four texts, 816 tokens
+large matrices   word matrix   experts                                    loss    same first choice   divergence
+2.58 bits        2.44          2.13, rounded one by one                   0.662   82.0%               0.327
+2.58             2.44          rounded as Q2_K does, 2.63 bits            0.744   82.6%               0.337
+2.58             2.44          1.82, spread, fitted to chat               0.656   80.9%               0.388
+2.58             2.44          the 128 most used 2.13, the others 1.82    0.671   81.9%               0.324
+2.58             2.44          the 80 most used 2.13, the others 1.82     0.662   82.1%               0.329
+2.43             2.28          the 80 most used 2.13, the others 1.82     0.656   81.9%               0.315      until noon
+A third form of 1.5 bits for the experts from rank 128 on, which make up 12% of the uses. The first 128 are:
+2.43             2.28          80 of 2.13 and 48 of 1.82                  0.661   81.0%               0.332
+2.43             2.28          40 of 2.13 and 88 of 1.82                  0.661   81.1%               0.337      in use
+2.43             2.28          all of 1.82                                0.647   80.9%               0.387
+Chat did not help the experts more than the first sample. The first two matrices of an expert gain from spread errors, the last
+one does not: 0.37 of its result at 1.8 bits, as when rounded one by one, against 0.29 at 2.13. Its inputs do not vary together.
+
+HOW MANY EXPERTS ARE MISSING
+A place takes 0.85 MiB for the first form of an expert, 0.73 for the second and 0.61 for the third, with its scales. All 256
+of 40 layers would need 6.7 to 7.1 GiB. In 970 recorded passes of four tokens, with the 128 most used ones fixed:
+188 places a layer, two forms: 5.3 missing a pass. Three forms, 208 places: 2.6, 224: 1.2, 232: 0.6, 240: 0.3, 248: 0.07.
+Passes of eight tokens in rarer languages and in code want more.
+
+THE SAME WITH LESS MEMORY, evening of 24 December
+Buffers of the networks for replies, 19 networks: 509 MiB. 247 of it are dummy weights of the 14 for layers 2 to 39.
+The kernel's notes with 200 experts a layer, 10.5 KB for each MB and network, by calculation: 690 MiB.
+                                                                          saves, MiB
+4 of the 14 networks loaded, which run the programs of the other 10       470 with 200 experts a layer, by calculation
+the two networks for a prompt's experts, 3 copies, run in those too       215, by calculation
+experts that stay in places of their own size, scales in 6 KB, not 8      55 with 120 experts a layer, 90 with 200
+With 120 experts a layer the phone had 1,609 and 1,656 MiB left before and 2,090 and 2,121 after, with about the same before
+the start. Ready to read after 11 s, where it took 24.
+Every other program against the network it comes from, medians in us, without and with a new command list, 120 runs in turn:
+                               its own network    in the loaded one
+delta 4 tokens, 17 slots       783    998         783   1018       in delta 8 tokens, 24 slots
+delta 8 tokens, 18 slots       908    1131        903   1128       the same
+delta 8 tokens, 30 slots       1136   1360        1107  1361       in delta 8 tokens, 42 slots
+attention 4 tokens, 17 slots   784    1006        784   993        in attention 8 tokens, 24 slots
+delta 4 tokens, 17 slots       838    1055        860   1106       in delta 8 tokens, 42 slots, whose list is half longer
+All 25 pairs that fit gave the same outputs to the last bit. Three that did not fit failed with error 5.
+Residuals of all layers and passes, a prompt read four tokens at a time and two replies: the same to the last bit.
+Places added later, 208 and 16, against 224 at once: the same to the last bit.
+Prompts, 75 tokens, against exact arithmetic: as close as before. Unused rows change the last digit, see README.
+
+MORE SIZES OF NETWORKS, night of 25 December, on a charger, 38 to 41 degrees, 244 places a layer, one run
+Each text under both in turn, the order changing. 7 sizes for each kind of layer before, 28 now: 2, 3, 4, 6 and 8 tokens.
+            app            Chinese        maths          code           C++            all
+7 sizes     57.2 (4.33)    52.8 (3.60)    65.5 (5.28)    58.6 (4.33)    48.6 (3.45)    56.0    tokens/s (a pass)
+28 sizes    60.0 (4.22)    49.2 (3.67)    72.8 (5.28)    66.2 (4.57)    49.9 (3.38)    58.3
+None of these ten replies was disturbed by swapping. The calculation from recorded guesses said 3%.
+Every width reads a prompt of 75 tokens as exactly as the others: residuals within 0.001 to 0.004 of exact arithmetic in the
+first layers, until two experts of nearly equal score change places. With three tokens it was 0.01 to 0.02 until the padding of
+a table was right, see README.
+Words of two replies of 200 words that exact arithmetic would choose: 183 (92%) and 197 (98%).
+Threads that keep cores awake: counting 55.2 tokens/s, waiting with wfe 59.0, four texts in turn, so not slower.
+A prompt of 249 tokens at 41 degrees, yesterday's version and this one in turn, best of five: 287, 318 and 322, 322 tokens/s.
+
+WHAT A PLACE IS WORTH, by calculation from the choices in ten texts, passes of 1 to 8 tokens, experts missing in a pass
+places a layer      176    188    200    212    224    236    248    256
+MiB for experts     5071   5382   5691   5983   6275   6568   6860   7055
+Chinese             29.3   21.2   15.1   9.8    7.2    3.8    1.0    0
+app                 17.3   12.6   9.3    6.1    3.7    1.8    0.6    0
+A missing expert costs 0.6 ms. In the same 5.7 GB: fewer places for the experts of ranks 40 to 127, 9.2 to 23 missing on average
+and not 8.7. Other rules for what to drop, 8.6 to 9.0. The third form from rank 96 on 7.1, and from rank 64 on 5.6. But with the
+third form from rank 64 on the test texts have loss 0.672 and divergence 0.379, against 0.661 and 0.337 now. Not used.
+
+MEMORY
+The kernel keeps about 10 KB for every MB of a buffer that a network is shown, because the phone gives memory in pages of
+4 KB. 29 networks that were each shown up to 41 layers of 150 MB cost about 1 GB that way. A second, small buffer for each
+layer with all but its experts serves most networks for prompts and saves 0.1 to 0.3 GB.
+
+CLOCKS
+With the display off and on battery, Android drops the cores to 300 MHz for some 100 ms at a time, whatever runs on them. All
+networks then take 30 to 50% longer. While the phone was charging that did not happen. A partial wake lock stops the phone
+from trying to suspend during a run, which cost as much again.
+
+DID NOT HELP
+claiming 7 GB and giving it back first, for larger pages    the kernel's page tables stay the same, loading takes 8 s longer
+small reads of flash every 0.1 ms and not every ms      an expert comes in 0.71 ms and not 0.80, but the NPU slows by 4%
+two threads that keep two runs in the driver's queue    1.33 ms a run, 1.27 with one thread. It hands over one at a time.
+smaller command lists                                   a renewed list costs 85 us whatever its size
+fewer lines in the load of an unused slot               word 29 is the size of a buffer, not the number of rows
+leaving out experts with a share below 5%               there are hardly any: a token's six have similar shares
+reading ahead what the next layer's router names one layer early    55 to 60% of a token's six, and 80% of the reads for nothing
+guessing by looking up repeats in the text   fewer tokens a pass than the drafter, whatever the length of the repeat
+a bonus for words that followed the same word before     none for five replies, a loss for six others. The drafter does that already.
+the model's answers behind a wrong guess      would have been right in 16 of 320 places where the next draft was wrong
+asking Android for faster cores with a performance hint session    it opens and takes reports, the clocks stay at 1.6 and
+                                                        2.0 GHz and a step takes as long, 866 and 864 us
+letting the threads that keep cores awake wait for events    a step takes as long, 1335 and 1364 us
+traffic from the CPU to raise the memory's clock    a step takes 1% longer with 1 GB/s and 3% with 3 GB/s, so the clock is at its top
+smaller dummy weights                           a weight takes at least one bit, and the compiler stores equal matrices again and again
+fewer sizes of networks                         five fewer would free 0.23 GB and cost 0.9 ms a pass in unused slots, by calculation
+other rules for which expert to drop                    within 3%. Perfect foresight would halve the misses.
+
+
+EIGHT EXPERTS A TOKEN AND THE RIGHT FORM OF PROMPTS, night of 25 December
+Everything above used six experts a token and Qwen3's form of a prompt. Qwen4 is made for eight, and has its own form.
+Against the original weights with eight experts, 816 words of four texts        divergence   same first choice   loss
+the original weights with six                                                   0.077        89.3%               0.665
+our weights with six                                                            0.320        81.0%               0.661
+our weights with eight                                                          0.269        81.9%               0.627
+the original weights with eight                                                                                  0.630
+Distinct experts of a pass, exact arithmetic: 12.3 for 2 tokens, 16.1 for 3, 19.3 for 4, 25.0 for 6 and 29.7 for 8, 60 at most.
+Passes of 8 tokens that lose a guess when a network has 42 slots: 89%. 48: 44%, 52: 16%, 56: 2%. So there are 15 larger sizes.
+Maths, one text, on battery: 6 experts 79.7 to 87.0 tokens/s, 8 experts 64.5 with up to 42 slots and 72.5 with up to 56.
+A pass with eight experts, median ms: 1 token 54, 2 55.6, 3 59.9, 4 64.8, 5 69.0, 6 74, 8 87. `worthwhile` says 57.7, 67.8 and 85.3
+for 2, 4 and 8.
+
+THE SNAPDRAGON PROJECT'S OWN PROMPTS, bench/speed/datasets of MobiInfer, thinking off, always the most likely word
+Their release notes for v0.5.12, 24 December, 8 Elite Gen 5, Q2_K, means over the prompts of a set:
+    20 English prompts 34.27 tokens/s, of them HumanEval 41.92. 20 Chinese ones 32.63, HumanEval-zh 45.57. 3.81 and 3.27 tokens a pass.
+Ours, the first five of each set as there, on battery with the display off, tokens/s and tokens a pass, single runs:
+    HumanEval 66.1 (6.93), again 79.2. HumanEval-zh 73.3 (6.25). GSM8K 57.1 (4.83), again 48.5. GSM8K-zh 52.9 (3.93).
+    MT-Bench 37.5 (2.46). COIG-CQIA, Chinese questions 28.6 (1.88).
+    Not run: their five long summaries a language, 4,100 to 9,800 tokens. A chat holds 3,576 here.
+On battery Android slows the cores for a while now and then. 5 to 15% of the passes were held up, and in some spells all of them.
+Answers: 10 of 10 sums right, 10 of 10 programs pass the examples in their task. With the old form of the prompt 9 of 10 sums, and two of those replies never ended.
+Of 3,188 words of these replies and a summary, 97.7% were the first choice of exact arithmetic with our weights, and 93.8% of the
+first choices of the original model were those of our weights. Open questions, 3,654 words: about 96% as exact arithmetic.
+
+AGAIN WITH THE FINISHED PROGRAM, three rounds in the morning of 25 December, on battery, display off, skin 34 to 38 degrees
+The state of DeltaNet after a prompt is right (below), and the first form of the experts is new. Median of each prompt, then the mean:
+                        tokens/s   best round of each prompt   tokens a pass   theirs, 8 Elite Gen 5
+HumanEval, English      74.1       84.4                        6.92            41.92
+HumanEval, Chinese      76.2       88.6                        6.92            45.57
+GSM8K, English          50.9       59.6                        4.42            not given
+GSM8K, Chinese          47.8       51.1                        3.70            not given
+MT-Bench                37.5       39.9                        2.73            not given
+COIG-CQIA               27.5       29.2                        1.78            not given
+15 English prompts      54.2                                   4.69            34.27 (3.81) for 20 with five long summaries
+15 Chinese prompts      50.5                                   4.14            32.63 (3.27) for 20 with five long summaries
+A last run of the program as it is now: 80.0 and 72.4 for HumanEval in English and Chinese, 10 of 10 programs right.
+Theirs is one published run on another phone, with settings that the notes give only in part. Neither side says how warm it was.
+
+LONG TEXTS, and a mistake in reading prompts
+1,889 tokens read at 364 tokens/s, 200 words written at 43.9. But only 85.5% of those words were the first choice of exact
+arithmetic, and 14 of 166 clear choices were others. The error of the residual after layers 0 and 39, median of the tokens:
+                                                    up to 256        from 256 on
+as it was since 23 December                         0.002, 0.08      0.15, 0.99
+with 16 bytes for each head's share of the state    0.002, 0.07      0.002, 0.10
+See "DeltaNet forgot" in README.md. The networks for replies were right all along, 2 to 8 tokens wide, up to token 1,300 at least.
+Words that are the first choice of exact arithmetic, sums and programs                before     after
+prompts up to 128 tokens                                                            99.2%      99.0%
+longer prompts                                                                      98.1%      99.6%
+clear choices (a lead over 1) after longer prompts                                  99.59%     100%
+the summary of 1,889 tokens                                                         85.5%      99.5%
+Now read at 352 and written at 44.3 tokens/s.
+Looking at all earlier tokens and not at the 2,048 that Qwen4 would choose, original weights: no difference up to 2,048 tokens,
+divergence 0.10 up to 2,600 and 0.32 up to 3,400, with 95% and 86% the same first choice. That is text of the user, which the model
+predicts badly in any case, with a loss of 4.6 to 5.2.
+
+ROUNDING THE EXPERTS ONCE MORE, for eight a token
+Error of a layer's experts on replies that no fit has seen                      layer 5    layer 20
+first form, 2.13 bits, each weight on its own, in use until now                 0.292      0.380
+first form, errors of the first two matrices spread                             0.254      0.354
+second form, fitted for six and for eight                                       0.313, 0.313   0.450, 0.448
+third form                                                                      0.417      0.584
+all three together, before and with the new first form                          0.335, 0.326   0.469, 0.462
+The whole model with the new first form: divergence 0.258 and not 0.269 on the 816 words, 0.1229 and not 0.1287 on 3,188 others.
+The 95% range of the second difference is -0.0117 to +0.0012.
+New row scales by least squares on 20 replies: 0.5% less error on 10 others. Not worth it.
+50 problems of GSM8K's test set: 45 right with the new first form, 45 with the old one, and 45 with the new one and six experts a
+token. 58.1, 60.5 and 63.3 tokens/s for all together. So these sums do not show a difference, neither for the form nor for six or eight.
+The file with the first form holds the 48 most used experts of a layer, 1.6 GB and not 9.
+
+
+ON THE CHARGER, 25 December, 09:18 to 09:31
+
+The same prompts of the Snapdragon project with the same program as the last table, now with the phone on its charger, display off. One round, not three. The skin went from 34 to 39 degrees in the first run and from 35 to 42 in the second, where Android
+reports status 2.
+
+                  charger, one round   battery, median of three
+HumanEval                       76.7                       74.1
+HumanEval-zh                    65.9                       76.2
+GSM8K                           53.0                       50.9
+GSM8K-zh                        55.9                       47.8
+MT-Bench                        35.5                       37.5
+COIG-CQIA                       23.5                       27.5
+
+So the charger does not make replies faster. It adds heat. The numbers on battery stand.
+
+
+LONG TEXTS AS QWEN4 READS THEM, 25 December, not finished
+
+How many places a pass needs if every token looks only at what it chooses, from the original weights on two long texts of the
+Snapdragon project's benchmark (mean over layers 3 to 39, tokens 2,100 to the end; build/npu/work/union.py):
+
+                       2 tokens   4 tokens   8 tokens   128 tokens   new for one more token
+vcsum_02, 4,621           2,345      2,636      2,869        3,368                       38
+gov_report_00, 9,787      2,588      3,154      3,789        5,754                      110
+
+Near the end of the longer one, eight tokens need 4,500 to 4,900, and 5,624 places are enough for about 9 passes in 10.
+
+`looks` alone, against exact arithmetic with real inputs of layer 19 (574 tokens), phone at 39 to 42 degrees: error of the residual
+0.0006 for 2, 3, 4, 6 and 8 tokens. 0.9 to 1.3 ms with 3,576 places for 8 tokens and 1.6 to 2.1 ms with 5,624. With 4,088 it ends with error 5.
+Prompt networks for 128 tokens: `ask` 1.26 ms, `look` 1.76 ms for a block of 2,048.
+
+A text of 1,889 tokens through the prompt path, against exact arithmetic: 0.002 after layer 3, 0.09 after layer 39, as with the old
+networks. Read at 250 to 314 tokens/s on a phone of 40 degrees and more, where the old ones had 352 to 364 on a cooler one, so this
+needs another measurement. Choosing takes 0.3 to 0.4 ms of a pass of 8 tokens.
+
+Mistake found on the way: `asks` writes the four shares of a token in 8 bytes, and `looks` read rows of 16. The results were wrong
+without an error (0.13 to 3 after layer 3). They now go over in one row. The whole program has not run since.
+
+
+AGAIN AFTER THE THIRD FORM WAS SWITCHED OFF, 27 December, on battery, display off, skin below 36 degrees before each run
+
+The table of 25 December above had 236 to 246 experts of each layer in memory. That many fit only because the experts from rank 128 on
+had 1.5 bits. With all others at 1.82 bits, the default since the evening of that day, the same phone holds 196 to 200.
+Same prompts, three rounds, median of each prompt, then the mean, tokens/s:
+experts of a layer in memory         HumanEval   HumanEval-zh   GSM8K   MT-Bench
+196 to 200, no limit                 65.7        not run        52.7    33.2
+165 to 188, limit 192                58.2        56.4
+128, limit 128                       37.2        36.4
+theirs, 8 Elite Gen 5, W=128         41.92       45.57
+The means of the single rounds for HumanEval: 58.0, 65.9, 68.4 without a limit. 54.6, 59.4, 60.6 with 192. 40.3, 36.0, 36.0 with 128.
+One more run without a limit, straight after the others and at 37.7 degrees at the end, had 194 places and gave 52.8 and 60.2.
+Their release notes say W=128 for 41.92 and 45.57. For W=192 they give 58.3 for Chinese coding and up to 76.7 in interactive use,
+with texts that they do not name. So 74.1 against 41.92 compared two amounts of memory, and should not be quoted.

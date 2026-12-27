@@ -1,0 +1,105 @@
+# Conditional graphs (IF), 256x256 layers
+plain1 
+  [] OK in=2048 out=4096 setup=29618us best=422us median=732us mean=778us first_bind=525us rebind=7us n=60
+    error 0.00036
+if1 
+  [] OK in=2049 out=2048 setup=31192us best=942us median=2767us mean=2707us first_bind=476us rebind=58us n=60
+    error 0.00036
+plain4 
+  [] OK in=2048 out=4096 setup=28923us best=385us median=620us mean=684us first_bind=474us rebind=18us n=60
+    error 0.0006
+if4 
+  [] OK in=2052 out=2048 setup=35546us best=2144us median=10255us mean=10098us first_bind=590us rebind=111us n=60
+    error 0.00066
+plain12 
+  [] OK in=2048 out=4096 setup=33483us best=524us median=830us mean=888us first_bind=477us rebind=23us n=60
+    error 0.0011
+if12 
+  [] OK in=2060 out=2048 setup=63219us best=5825us median=23095us mean=22308us first_bind=983us rebind=236us n=36
+    error 0.0011
+
+# Run-time selection on the vector unit
+gather 1 of 48
+  mtk-dsp supports gather: 1 (rc=0)
+  mtk-mdla supports gather: 0 (rc=0)
+  compiled in 173 ms
+  bank 48, 1 blocks: best 609 us, median 854 us, 0.6 GB/s, wrong blocks 0
+gather 6 of 48
+  mtk-dsp supports gather: 1 (rc=0)
+  mtk-mdla supports gather: 0 (rc=0)
+  compiled in 50 ms
+  bank 48, 6 blocks: best 479 us, median 623 us, 5.0 GB/s, wrong blocks 0
+gather 18 of 48
+  mtk-dsp supports gather: 1 (rc=0)
+  mtk-mdla supports gather: 0 (rc=0)
+  compiled in 70 ms
+  bank 48, 18 blocks: best 766 us, median 1265 us, 7.5 GB/s, wrong blocks 0
+exit=0
+
+# INT4 weights as inputs: stock compiler output (n4b1_stock) against rebound programs, host pointers
+packer equals compiler bytes: [True, True, True]
+n4b1_stock.net OK in=3149824 out=4096 setup=68861us best=1947us mean=2739us
+    relative error per expert [1.3]
+T1.net OK in=3149824 out=4096 setup=33975us best=1592us mean=2061us
+    relative error per expert [0.00069]
+T8.net OK in=3178496 out=262144 setup=26814us best=1750us mean=2246us
+    relative error per expert [0.00062]
+T1x3.net OK in=9449472 out=12288 setup=28408us best=2305us mean=2846us
+    relative error per expert [0.00069, 0.00065, 0.00067]
+T1x6.net OK in=18898944 out=24576 setup=27324us best=5159us mean=5731us
+    relative error per expert [0.00069, 0.00065, 0.00067, 0.00055, 0.00058, 0.00053]
+T8x6.net OK in=19070976 out=1572864 setup=29918us best=5105us mean=6106us
+    relative error per expert [0.00062, 0.00063, 0.00065, 0.00063, 0.0006, 0.00063]
+nc4b1.net OK in=4096 out=4096 setup=29552us best=472us mean=661us
+    relative error per expert [0.00069]
+nc4b8.net OK in=32768 out=262144 setup=26944us best=332us mean=574us
+    relative error per expert [0.00062]
+nc4b1x6.net OK in=24576 out=24576 setup=44715us best=755us mean=971us
+    relative error per expert [0.00069, 0.00065, 0.00067, 0.00055, 0.00058, 0.00053]
+nc4b8x6.net OK in=196608 out=1572864 setup=43192us best=1000us mean=1252us
+    relative error per expert [0.00062, 0.00063, 0.00065, 0.00063, 0.0006, 0.00063]
+
+# Memory binding modes
+T6 
+  [PACKED=1] OK in=18923520 out=98304 setup=54548us best=4315us median=5106us mean=5614us bind=1806us n=15
+  [PACKED=1 SHARED=2] OK in=18923520 out=98304 setup=35321us best=2237us median=2607us mean=2688us bind=12618us n=15
+  [PACKED=1 SHARED=2 FLUSH=3] OK in=18923520 out=98304 setup=31157us best=683us median=1116us mean=1063us bind=18335us n=15
+  [PACKED=1 SHARED=2 FLUSH=3 ONCE=1] OK in=18923520 out=98304 setup=37874us best=500us median=624us mean=806us bind=5247us n=15
+  [PACKED=1 SHARED=2 FLUSH=3 ONCE=1 BOOST=100] OK in=18923520 out=98304 setup=36521us best=532us median=584us mean=626us bind=2477us n=15
+    worst expert error 0.00068 of 6 checked
+T12 
+  [PACKED=1] OK in=37847040 out=196608 setup=29125us best=9455us median=10770us mean=10835us bind=2499us n=15
+  [PACKED=1 SHARED=2] OK in=37847040 out=196608 setup=25040us best=4404us median=5305us mean=5225us bind=20259us n=15
+  [PACKED=1 SHARED=2 FLUSH=3] OK in=37847040 out=196608 setup=27220us best=849us median=1177us mean=1312us bind=39772us n=15
+  [PACKED=1 SHARED=2 FLUSH=3 ONCE=1] OK in=37847040 out=196608 setup=28819us best=825us median=881us mean=1062us bind=6744us n=15
+  [PACKED=1 SHARED=2 FLUSH=3 ONCE=1 BOOST=100] OK in=37847040 out=196608 setup=27614us best=739us median=889us mean=947us bind=6591us n=15
+    worst expert error 0.00068 of 12 checked
+T24 
+  [PACKED=1] OK in=75694080 out=393216 setup=30214us best=20024us median=21151us mean=22815us bind=3818us n=15
+  [PACKED=1 SHARED=2] OK in=75694080 out=393216 setup=31654us best=8233us median=10395us mean=10654us bind=43136us n=15
+  [PACKED=1 SHARED=2 FLUSH=3] OK in=75694080 out=393216 setup=29178us best=1486us median=2034us mean=2108us bind=100288us n=15
+  [PACKED=1 SHARED=2 FLUSH=3 ONCE=1] OK in=75694080 out=393216 setup=31322us best=1346us median=1505us mean=1570us bind=14952us n=15
+  [PACKED=1 SHARED=2 FLUSH=3 ONCE=1 BOOST=100] OK in=75694080 out=393216 setup=27455us best=1255us median=1415us mean=1462us bind=14568us n=15
+    worst expert error 0.00068 of 24 checked
+C6 
+  [PACKED=1] OK in=49152 out=98304 setup=41429us best=653us median=881us mean=897us bind=379us n=15
+  [PACKED=1 SHARED=2] OK in=49152 out=98304 setup=35929us best=751us median=975us mean=963us bind=3099us n=15
+  [PACKED=1 SHARED=2 FLUSH=3] OK in=49152 out=98304 setup=41111us best=604us median=923us mean=908us bind=2410us n=15
+  [PACKED=1 SHARED=2 FLUSH=3 ONCE=1] OK in=49152 out=98304 setup=36091us best=461us median=711us mean=681us bind=3497us n=15
+  [PACKED=1 SHARED=2 FLUSH=3 ONCE=1 BOOST=100] OK in=49152 out=98304 setup=36506us best=573us median=769us mean=801us bind=2614us n=15
+    worst expert error 0.00068 of 6 checked
+T6 
+  [PACKED=1 SHARED=1 FLUSH=3] OK in=18923520 out=98304 setup=63438us best=790us median=1424us mean=1400us first_bind=77392us rebind=108692us n=15
+  [PACKED=1 SHARED=1 FLUSH=3 ONCE=1] OK in=18923520 out=98304 setup=28869us best=686us median=816us mean=869us first_bind=90273us rebind=28413us n=15
+  [PACKED=1 SHARED=1 FLUSH=3 ONCE=2 FLIP=1] OK in=18923520 out=98304 setup=36759us best=586us median=820us mean=911us first_bind=74732us rebind=0us n=15
+    worst expert error 0.00062 of 6 checked
+T12 
+  [PACKED=1 SHARED=1 FLUSH=3] OK in=37847040 out=196608 setup=26686us best=1088us median=1342us mean=1574us first_bind=278067us rebind=456641us n=15
+  [PACKED=1 SHARED=1 FLUSH=3 ONCE=1] OK in=37847040 out=196608 setup=27906us best=943us median=1288us mean=1231us first_bind=275325us rebind=131808us n=15
+  [PACKED=1 SHARED=1 FLUSH=3 ONCE=2 FLIP=1] OK in=37847040 out=196608 setup=26141us best=732us median=903us mean=1005us first_bind=272536us rebind=0us n=15
+    worst expert error 0.00062 of 12 checked
+T24 
+  [PACKED=1 SHARED=1 FLUSH=3] OK in=75694080 out=393216 setup=30155us best=1571us median=2103us mean=2351us first_bind=861126us rebind=1813666us n=15
+  [PACKED=1 SHARED=1 FLUSH=3 ONCE=1] OK in=75694080 out=393216 setup=27137us best=1548us median=1777us mean=1801us first_bind=914402us rebind=445806us n=15
+  [PACKED=1 SHARED=1 FLUSH=3 ONCE=2 FLIP=1] OK in=75694080 out=393216 setup=31048us best=1216us median=1369us mean=1498us first_bind=949462us rebind=0us n=15
+    worst expert error 0.00062 of 24 checked

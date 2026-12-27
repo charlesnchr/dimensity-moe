@@ -1,0 +1,31 @@
+ONE MATRIX OF ONE EXPERT, AS THE NPU READS IT
+27 December 2026, OPPO Find X9 Pro, MT6993, npu/chat.cpp with 80 places a layer. Read from the command list in the program's own
+memory while it wrote a reply, just before a pass: the first of the three matrices, 512 x 2048, of expert 195 of layer 18.
+The words as hex, 14 in a row. Every command begins with a header, see "Instruction format" in docs/notes.md.
+
+cfg    a5000011 00000001 3c002809 0000000b 00000040 00000001 00000002 00000001 00000200 00000000 00000000 00000000 00020080 01800001
+       00000000 00000000 00000000 0908061f
+load   a5001141 00000001 00000000 00000000 00000424 00100000 00000800 01100800 00000000 02080a44 03000600 00000000 00000000 00000000
+       00000000 00000000 00000000 000007ff 00000000 003fffff 003fffff 003fffff 003fffff 00000000 00000000 00000009 000000c5 00000000
+       01800000 00100800 03e00400 00000000 00000000 00000000 00000300 70f6aa00 70f6add7 70f6b1b1 70f6b58d 70f6b962 70f6bd3b 70f6c10f
+       70f6c4e2 70f6c8bc 76643210 00000777 0e010f00 0b030d02 0005040c 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+       00000002 71bcc280 00000000 00000100 00000800 00000800 ffffffff ffffffff 00000000 00000000
+conv   a5002220 00000001 00004101 00000144 00600600 00047000 30000011 00000000 00000421 00000800 00000800 02300000 00000000 00000000
+       00000387 00000000 0000057c 00000000 040000e4 1c000014 00000000 40000000 00000000 00000000 00000000 00009101 00085d20 00100004
+       00000000 00000000 00000000 00000000 00000009
+store  a500349b 00100001 00000000 00000004 00000400 00000000 00000000 00000000 00000000 00000040 00000200 00000200 00007c00 0010bd60
+       ffffffff ffffffff ffffffff 00001101 00085d20 00100004 000007ff 003ff808 003fffff 003fffff 003fffff 00000000 00000000 00000000
+
+One pass earlier the same place in the list had expert 71. Of the 145 words, nine differ, words 34 to 42 of `load`: where the 8 streams
+of the matrix begin and where the last one ends, divided by 32.
+71     70ee9b80 70ee9f3e 70eea303 70eea6c6 70eeaa8e 70eeae4d 70eeb212 70eeb5da 70eeb9a3
+195    70f6aa00 70f6add7 70f6b1b1 70f6b58d 70f6b962 70f6bd3b 70f6c10f 70f6c4e2 70f6c8bc
+That is 251,776 bytes for 1,048,576 weights, 1.92 bits each with the padding of the streams. All three matrices of experts in this form
+come to 1.87 to 1.92, and to 2.22 or 2.23 in the finer form that the 48 most used experts of a layer have.
+
+The first 12 weights of the first lane: -1 1 0 1 0 0 0 0 2 0 0 -1. In INT4 they take 48 bits, here 22:
+10 110 0 110 0 0 0 0 11110 0 0 10
+
+THE ASSEMBLER AGAINST THE COMPILER, the same day, npu/mdla.py
+1,200 random dense layers with 1, 2 or 8 rows of input and weights of 4, 8 or 16 bits: all commands equal, apart from the addresses that
+the driver fills in. The test in tests/test_npu.py does 60 of them.

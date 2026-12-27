@@ -1,0 +1,37 @@
+READING EXPERTS EARLY WHILE A REPLY IS WRITTEN, npu/ahead.py and `forecast` in npu/chat.cpp
+26 December 2026, OPPO Find X9 Pro, MT6993, on the charger with the display off. Three questions, twice each, 44 words that the engine
+is told to write, both ways in turn within one run. Skin 36.5 to 39.0 degrees. A pass in ms, words a second.
+
+                      without          with             a pass
+64 places a layer     195.1  14.09     160.1  17.18     -18%
+                      161.5  16.02     150.1  17.24      -7%
+                      175.9  19.24     171.2  18.35      -3%
+                      218.4  12.59     176.1  15.62     -19%
+                      169.3  17.32     155.7  18.84      -8%
+                      174.5  18.01     159.7  21.20      -8%
+  all                 182.5  16.21     162.2  18.07     -11%
+128 places a layer    141.2  19.48     126.9  21.67     -10%
+                      119.5  23.02     112.6  24.43      -6%
+                      131.6  25.72     113.5  27.68     -14%
+                      138.2  19.89     133.5  20.60      -3%
+                      120.5  22.81     103.9  23.52     -14%
+                      120.9  28.00     110.7  28.39      -8%
+  all                 128.7  23.15     116.9  24.38      -9%
+Words a second also depend on how many guesses of the drafter count, which changes a little from run to run. The time of a pass does not.
+
+What happens in a pass with 64 places: 231 experts read early on average, 136 of them wanted, 77 of those in time, 31 dropped before their
+read began. Missing experts that nobody guessed: 110 and not 230. The forecast takes the CPU 3.8 ms, while the NPU works.
+
+IS IT STILL RIGHT?
+Every expert that the NPU was about to use against the file, byte for byte, in a test version    66,389, none wrong
+Two free replies of 60 words, twice without and twice with, one token a pass, LOTS=0             the same words, all of them
+With LOTS=1 one of the two replies parted at word 33, also between two runs without. The order in which a prompt's experts are added up
+depends on which are in memory, and so does the rounding.
+The queue on the PC, 2.5 million reads, also under the race detector                             no guess half read and then dropped
+
+WHERE THE THREADS THAT READ GUESSES RUN, 64 places, on battery, three questions, a pass's networks in ms
+cores 5 to 7, with the NPU's driver    86.6  80.9  121.9      cores 0 to 3    76.4  65.3  102.7      without    202.6  68.9  129.4
+The first and last question were disturbed by other work on the phone.
+
+ALSO TRIED: the experts that are in memory run on their own (in `light` of prompt.py) while the others are read. A pass takes 4% less on top
+of the above, in 7 of 9 pairs. From the same start a layer differs by 0.07% (median), and by more than 1% in 36 of 1,800. Not used.

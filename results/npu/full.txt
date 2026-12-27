@@ -1,0 +1,56 @@
+ALL LAYERS AND EXPERTS IN MEMORY AT ONCE, from npu/full.py memory
+OPPO Find X9 Pro, 23 December 2026. Experts below 4 bits. Each layer is a copy of step:12 for 3 tokens with a bank and a
+DeltaNet state of its own. Every step gets 12 new experts. Times are medians in us.
+
+Forty layers, 152 experts in each, 6,080 in all (4.56 GiB in banks, the rest inside the programs), loaded in 7.6 s
+                                   choosing      running
+one layer again and again            130          1586          n=100
+forty layers in turn                 128          1638          n=800
+a pass over the forty layers              74014                 n=20, quartiles 72500 and 77445
+80 random choices of 12 experts, two in each layer: worst error of the residual 0.00043, as with one layer.
+Android had 6.6 GiB available before and 1.1 GiB after loading.
+A try just before, from 4.6 GiB available, stopped at our own limit of 700 MiB before layer 37. Android had freed memory
+by the second try. An app would have to do the same, or load fewer experts.
+
+Eight layers, 152 experts in each, three runs     a pass 14945, 13012 and 12227, so 1.53 to 1.87 ms a layer
+
+WHERE THE MEMORY GOES, for each layer beyond its bank
+Neuron's copy of the network on our heap        29 MiB     released: a file with the same bytes lies in its place
+weights for the matrix unit (dmabuf:APUBUF0)    29 MiB     10 of them are 12 experts, used as part of the 152
+DeltaNet state                                   1 MiB
+Neuron's copy lacks the first 93 KiB of the network. A complete second copy also appears once, with the first layer.
+
+AN ATTENTION LAYER, from npu/attention.py
+Layer 19 with its original weights and 574 recorded tokens of a real prompt. The last 1 or 3 tokens run on the phone.
+Four cores, medians of 100 runs in us. The error is the largest among a part's outputs, against exact arithmetic with
+the same weights.
+part            tokens  cache     time      error
+attention          1     1,023   434-975    0.0020
+attention          3     1,021   559-700    0.0025
+attention          3     2,045     896      0.0025
+full               3     1,021     972      0.0021     from the residual to the next choice of experts
+full               3     2,045     963      0.0021
+turn:12            3     1,021    1107      0.0013     the same after 12 fixed experts and the shared one
+turn:12            3     2,045    1138      0.0013
+Two values are two runs. The phone was slower in the second, which gave all single values above.
+
+Alternating with the DeltaNet layer, four rounds of 100 runs each, median of the four medians
+step:12, DeltaNet, fixed experts                1505
+step:12, DeltaNet, new experts in every run     1706
+turn:12, attention, fixed experts, 1,021        1143       0.37 ms less than DeltaNet
+turn:12, attention, fixed experts, 2,045        1220       0.29 ms less
+Not measured: an attention layer with new experts in every run, and more than 2,048 tokens, where Qwen picks tokens.
+
+Old and new positions together must be a multiple of 8. Otherwise the compiled network gives wrong results without an
+error. 1,032, 1,040, 1,056, 1,024 and 2,048 were right. 1,025, 1,027 and 2,051 gave errors of 0.09, 0.22 and 0.22.
+The scores and their softmax were right as far as they could be read, the heads were not. Multiples of 4 were not tried.
+
+QUALITY OF THE WEIGHTS, on this machine
+the engine's 2-bit layer against our reference, last 8 tokens     cosine 0.902, error 0.433
+Turning the rotation of the positions off gives the same 0.902, so this comparison does not test the rotation. The code
+was compared with the engine's by reading, and a test checks it against a token by token version.
+bits a weight    attention.in 2.94, attention.out 3.32, hyper-connections 2.9
+error of attention's part of the residual with these weights      0.488
+the same with a bias that takes out the mean rounding error       0.303
+The mean input came from another text of 315 tokens. 90% of the input of attention.out (as rms) is the same for every
+token, so most of its rounding error is a constant. The bias costs no time or size worth counting.

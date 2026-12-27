@@ -1,0 +1,27 @@
+== trial edit
+original   predicted   -2.347  NPU   -2.348
+three      predicted  -14.084  NPU  -14.094
+minus_one  predicted    4.695  NPU    4.695
+== trial experts
+layer0_expert3
+  [SHARED=2 FLUSH=3 ONCE=2] OK in=3160064 out=16384 setup=28535us best=497us median=908us mean=1010us first_bind=2776us rebind=0us n=100
+  error 0.00066 against INT4 arithmetic, 0.172 against the float expert
+layer12_expert200
+  [SHARED=2 FLUSH=3 ONCE=2] OK in=3160064 out=16384 setup=26312us best=497us median=865us mean=915us first_bind=4957us rebind=0us n=100
+  error 0.0007 against INT4 arithmetic, 0.258 against the float expert
+layer25_expert3
+  [SHARED=2 FLUSH=3 ONCE=2] OK in=3160064 out=16384 setup=26620us best=552us median=776us mean=833us first_bind=3620us rebind=0us n=100
+  error 0.00069 against INT4 arithmetic, 0.195 against the float expert
+layer39_expert200
+  [SHARED=2 FLUSH=3 ONCE=2] OK in=3160064 out=16384 setup=30889us best=529us median=826us mean=888us first_bind=3476us rebind=0us n=100
+  error 0.00064 against INT4 arithmetic, 0.258 against the float expert
+== trial scaling
+experts6
+  [PACKED=1 SHARED=2 FLUSH=3 ONCE=2 FLIP=1] OK in=18923520 out=98304 setup=29817us best=573us median=1119us mean=1131us first_bind=10308us rebind=0us n=300
+  worst error 0.00062 across 6 experts
+experts12
+  [PACKED=1 SHARED=2 FLUSH=3 ONCE=2 FLIP=1] OK in=37847040 out=196608 setup=26222us best=714us median=835us mean=921us first_bind=34468us rebind=0us n=300
+  worst error 0.00062 across 12 experts
+experts24
+  [PACKED=1 SHARED=2 FLUSH=3 ONCE=2 FLIP=1] OK in=75694080 out=393216 setup=34059us best=1138us median=2054us mean=2016us first_bind=68232us rebind=1us n=300
+  worst error 0.00062 across 24 experts

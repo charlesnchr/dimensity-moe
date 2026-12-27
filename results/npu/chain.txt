@@ -1,0 +1,49 @@
+# Many layers in one submission, with the NPU choosing its own experts
+# OPPO Find X9 Pro, Dimensity 9500 (MT6993), 2026-12-23, charging, battery about 90%, load average about 20,
+# no other benchmark running. Program: python npu/chain.py 0 1 4 40
+# A layer: tanh, router over 48 experts, best six, softmax, six INT4 experts of 1.5 MiB, weighted sum added to the input.
+# One token wide, random weights, one 72 MiB bank shared by all layers, new input every run.
+# "Near ties": the sixth and seventh scores differ by less than 0.003, which FP16 cannot separate.
+
+== the same 40 layers, run there and back
+who chooses   submissions   median us       quartiles            best    waits   process CPU time us   choices matched   worst error
+CPU, run 1    40            30019           27901 and 31852      24092   160     7523                  239 of 240        0.0016
+CPU, run 2    40            24393           23384 and 25318      21808   160     6217                  239 of 240        0.0016
+NPU, run 1     1            25266           25082 and 25610      24673     1     2098                  237 of 240        0.0016
+NPU, run 2     1            25399           25195 and 25567      24611     1     1786                  237 of 240        0.0016
+    n=100 each. Every choice that did not match was a near tie. The CPU's own part of its version was 3.0 to 3.8 ms.
+    Process CPU time includes making the random input.
+== fewer layers, the NPU choosing, two runs, n=200
+1 layer    1266 and 1306 us, 12 of 12 choices, worst error 0.00024
+4 layers   3226 and 3162 us, 48 of 48 choices, worst error 0.00055
+
+# Where a layer's time goes, 4 layers in one submission, medians of 150, scratch versions of the same graph
+Router, choice and shares, no experts               79 us a layer
+the same with a GATHER of 12 KiB                    88 us
+the same with a GATHER of 9 MiB                    499 us, so the copy costs about 410 us, 23 GB/s
+Experts alone, no router and no copy               235 us, repaired INT4
+Everything                                         700 us at 4 layers and 627 us at 40
+Router and choice alone, 256 experts               289 us for 1 layer, 413 us for 4: about 40 us for each further layer
+
+# What INT4 needs
+MediaTek's compiler on the phone has the same fault as the one on the host: INT4 weights that arrive at run time give
+wrong results (errors of 0.9 to 36 times). It also makes them slower: 443 us a layer before the repair, 235 us after.
+rebind.py repairs all 41 programs of the 40-layer network from a 4-layer network with constant weights.
+INT8 experts need no repair but twice the bytes: 1178 us a layer, 4 of 4 choices matched, error 0.0008.
+GATHER on INT4 tensors: the compiler aborts. Copying packed INT4 as INT8 into memory that the matrix unit reads as INT4 works.
+
+# Compiler limits met
+TOPK_V2 next to another vector operation aborts while compiling:
+    "GenKernels: setArg(tilejob.inputs.at(0)) failed, err: -777"
+    Seen with RESHAPE on either side of it and with SOFTMAX on its scores. A matrix operation in between avoids it.
+Run-time weights as QUANT8_ASYMM_SIGNED or FLOAT16: refused (6). QUANT8_SYMM and QUANT4_SYMM are accepted.
+Options, 4 layers before the repair, 3846 us without any: --num-mdla 2 3457, --num-mdla 4 3633, --l1-size-kb 4096 3610,
+    --opt 3 3668, --opt-bw 3659, --mem-opt 0 3762 us.
+--num-mdla 2 after the repair: wrong (9 of 24 choices). rebind.py now refuses it, because other fields differ too.
+Six separate GATHERs instead of one: 3682 us against 3673. The compiler still puts all six before one matrix program.
+
+# How fast the vector unit can read weights, our own code started by Neuron, n=60
+main memory to local memory, 18 MiB   737 and 775 us best, 893 and 906 median. Launch alone 147 best, 183 median.
+local memory to main memory, 18 MiB   590 and 601 us best, 757 and 697 median. Launch alone 206 best, 324 median.
+    About 30 GB/s in and 45 GB/s out. GATHER does both at 23 GB/s, so a better copy could save about a quarter.
+    The last 64 KiB read in was compared and correct. The bytes written out were not checked.

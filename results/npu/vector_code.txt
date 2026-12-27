@@ -1,0 +1,136 @@
+# Our own code on the vector unit, and selecting 12 of 48 INT4 experts at run time
+# OPPO Find X9 Pro, Dimensity 9500 (MT6993), 2026-12-22, no other benchmark running
+# Unplugged at 18 to 20% battery, load average about 19. Charged and cool may be faster.
+# Program: python npu/selection.py METHOD...
+# An expert is 1.5 MiB of random INT4 weights. Each of the 12 gets two rows of 2,048 FP16 values.
+# "wrong outputs" compares bits with a run whose weights the CPU copied.
+# "exact arithmetic" is float64 on the host, applied to the last run of each method.
+
+== final run 1
+mix      our code on the vector unit: wrong 0 of 163840, written past the end 0, median 10945 us for 4096 values
+gather   select 911 us, matrix run 666 us, both median 1589 best 1396 us (n=150), unchanged run 540 us
+         wrong bytes 0 of 754974720, wrong outputs 0 of 480, worst error 0.0006 against exact arithmetic
+address  select 2 us, matrix run 810 us, both median 812 best 591 us (n=150), unchanged run 570 us
+         nothing copied, wrong outputs 0 of 480, worst error 0.0006 against exact arithmetic
+steer    select 1922 us, matrix run 895 us, both median 2994 best 2313 us (n=150), unchanged run 563 us
+         nothing copied, wrong outputs 0 of 480, worst error 0.00058 against exact arithmetic
+batch    select 4655 us, matrix run 1135 us, both median 5635 best 4503 us (n=150), unchanged run 541 us
+         wrong bytes 0 of 754974720, wrong outputs 0 of 480, worst error 0.00059 against exact arithmetic
+== final run 2, order reversed
+address  both median 819 best 595 us, wrong outputs 0 of 480, worst error 0.00059
+gather   both median 1449 best 1260 us, wrong bytes 0 of 754974720, wrong outputs 0 of 480, worst error 0.00061
+address  both median 857 best 616 us, wrong outputs 0 of 480, worst error 0.00059
+gather   both median 1476 best 1321 us, wrong bytes 0 of 754974720, wrong outputs 0 of 480, worst error 0.00065
+== before the performance hint was added
+kernel   select 4402974 us, matrix run 2978 us, both median 4405952 best 4365405 us (n=3), unchanged run 1239 us
+         wrong bytes 0 of 56623104, wrong outputs 0 of 36, worst error 0.00061 against exact arithmetic
+gather   both median 1923 and 2093 us
+address  both median 941, 953 and 895 us
+Performance hint alone, address, alternating runs: without 890 and 877 us, with 683 and 811 us.
+NEURON_QOS_KIND_SYSTEM_DDR_BOOST and _CPU_BOOST at 100: compute() returns 5, "Failed to configure system QoS".
+
+# Vector instructions and the copy engine, 2026-12-22, later the same evening
+# Unplugged, battery 16 to 81% (charged in between), load average 19 to 27, no other benchmark running.
+== arithmetic
+lanes    our code on the vector unit: wrong words 0 of 163840, written past the end 0, median 7891 us for 4096 words
+134 million packets in local memory, three runs each, about 8 ms of it launch:
+    no-op 108, 114, 117 ms. add 110, 110, 112. load 108, 110, 112. store 120, 124, 124. dependent adds 198, 196, 194.
+    One 64-lane instruction a cycle at about 1.3 GHz. An add that needs the previous result takes two cycles.
+    The dependent chain ended on 0003 in both lanes read, as expected.
+== final build, order graft gather graft gather
+graft    select 894 us, matrix run 578 us, both median 1485 best 1362 us (n=150), wrong bytes 0 of 754974720, wrong outputs 0 of 480
+gather   select 899 us, matrix run 645 us, both median 1567 best 1346 us (n=150), wrong bytes 0 of 754974720, wrong outputs 0 of 480
+graft    select 898 us, matrix run 592 us, both median 1493 best 1323 us (n=150), wrong bytes 0 of 754974720, wrong outputs 0 of 480
+gather   select 875 us, matrix run 600 us, both median 1475 best 1376 us (n=150), wrong bytes 0 of 754974720, wrong outputs 0 of 480
+== final build, other methods
+mix      our code on the vector unit: wrong words 0 of 163840, written past the end 0
+address  select 3 us, matrix run 702 us, both median 705 best 637 us (n=150), nothing copied, wrong outputs 0 of 480
+steer    select 2983 us, matrix run 1361 us, both median 4327 best 2781 us (n=150), nothing copied, wrong outputs 0 of 480
+kernel   select 3494 us, matrix run 1133 us, both median 4627 best 3168 us (n=150), wrong bytes 0 of 754974720, wrong outputs 0 of 480
+graft    select 993 us, matrix run 665 us, both median 1677 best 1339 us (n=150), wrong bytes 0 of 754974720, wrong outputs 0 of 480
+Worst error against exact arithmetic in any of these runs: 0.00072
+== steps on the way, the same 12 x 1.5 MiB started by OpenCL
+scalar loop, 4 bytes at a time                 4405952 us with the matrix run
+vector loads and stores, 128 bytes at a time     71260 us, wrong bytes 0 of 56623104 (n=3)
+copy engine, pointers handed over one by one      4763 us, wrong bytes 14100554 of 56623104: 3 of 12 experts missing each time
+copy engine, one instruction for all copies       7086 and 3412 us, wrong bytes 0 of 754974720 each (n=150)
+== where an OpenCL launch goes, medians of 200
+direct   call returns 1168, kernel running 2887, copy done 3971, driver done 5362 us
+batch    call returns 973, kernel running 2879, copy done 3925, driver done 5241 us
+== a kernel that stays loaded and takes requests through shared memory
+select 830 and 833 us including the hand-over, wrong bytes 0 of 18874368
+The next matrix run waited 88 ms, until the kernel gave up. The two units do not run separate commands at once.
+== main memory from vector instructions, 131072 accesses of 128 bytes
+loads 60 ms, stores 55 ms, both 147 ms after 9 ms of launch. More registers in flight did not help.
+
+# What the vector unit accepts
+Standard: Zba sh1add, Zbb max. Rejected with an I/O error in about 100 ms: vsetvli, and reading misa, cycle and vlenb.
+MVPU 2.0 scalar extensions: max (0x20c5a533) computes 2a + b, which is sh1add. clz and clb are rejected.
+MVPU 2.0 vector words that work here: every one in npu/mvpu.h.
+A packet of junk (header 011f, word ffffffff) runs without an error. So does a no-op.
+An unmodified MVPU 2.0 kernel loads and stops in its start-up code. A 2.5 kernel is refused:
+    "the kernel exeInfoFlag(0x140) is invalid for the platform supportedExeFlagBit(0x387)" (-42)
+Through Neuron, SLICE is not supported on mtk-dsp. ARGMAX is, for int8 and uint8.
+Reading the function's own code as data: compute() returns 5.
+libmvpu_runtime_builtin holds data marked MTKENCRYPT. Left alone.
+
+# Routes that failed, with the exact error
+clBuildProgram on libmvpu_runtime_30.mtk.so and _25.mtk.so: CL_LINKER_NOT_AVAILABLE (-16)
+clBuildProgram on libmvpu_runtime.mtk.so and _pub.mtk.so: CL_COMPILER_NOT_AVAILABLE (-3)
+    A preloaded dlopen shim shows that none of them tries to load an OpenCL C compiler.
+    libmvpu_clc_cl_compiler.so names one target, "-cl-arch=mvpu.2.0.0", so renaming it could not have helped.
+    Its output would not run here either, because 2.0 scalar extensions mean something else on this unit.
+libmvpu_runtime_31.mtk.so: "mvpu_rt_31_s is not supported on MT6993" (-32)
+/vendor/lib64/libmvpu_runtime.so: "open apusys device node fail, errno(13/Permission denied)" (-32)
+Built-in kernels: CL_DEVICE_BUILT_IN_KERNELS is empty and "clCreateProgramWithBuiltInKernels API not supported"
+clCreateProgramWithBinary on build/npu/vector/{gather,topk}.bin: CL_INVALID_BINARY (-42),
+    "The program version (0x33ced) is not supported", "versionIndexNow(0x3000911)". dequant.bin also returned -42.
+    These files are Neuron containers, not OpenCL program binaries.
+Custom operator libraries: the phone has /odm/lib64/libmvpuop30_custom_0.so, so the hook is in use, but a shell
+    process may not read it. The hook only loads compiled kernels. Not tried further, as kernel.py needs no hook.
+libedma_custom.so: not tried. It would program the copy engine measured under "batch".
+MediaTek's MVPU 3.0 compiler: not public. The NeuroPilot Express SDK lists only the Neuron adapter, a buffer allocator
+    and converters. The full SDK needs an application through MediaTek's contact form.
+
+# OpenCL copies, 12 x 1.5 MiB, before the performance hint
+clEnqueueCopyBuffer, one call per expert       median 71460 us, wrong blocks 0 of 36
+one recorded batch                             median 16753 us, wrong blocks 0
+batch with run-time arguments                  median 13370 us, setting 12 arguments 28 us, wrong blocks 0 of 36
+reusable batch group                           median  9257 us, setting arguments 6127 us, wrong blocks 0 of 36
+clBatchCopyBufferRectMTK (2D copies)           wrong data in 2 of 6 set-ups. Not used.
+The runtime log says "Batch 0 trigger with MVPU" and ".dma_type = CL_DMA_EDMA": the vector unit starts the
+batch and the separate copy engine moves the data, 25 descriptors per expert.
+
+# Reading experts in place
+Rebinding 36 weights, one 72 MiB bank          cached 386 to 560 ms, uncached 72 to 154 ms
+Rebinding 36 weights, 1 MiB buffers            10 to 30 ms, wrong experts 0
+COMPILATION_TYPE_BATCHED                       bind 43 us, but the run then takes 37774 us
+One execution per expert, bound for good       12 runs on 4 threads: best 2966, median 4111 to 4922 us
+    One output checked: all 4,096 values right. The full comparison in that test included padding and is void.
+Editing addresses in the live command list     ignored until a setting changes: 240 of 240 outputs stayed as first bound
+    then any of these makes the driver take the new list, wrong experts 0 of 720 each:
+    setBoostHint 99/100, setBoostHint 90/100, setAbortTime 1999/2000, setDeadline 1999/2000
+    Setting the same boost value again does nothing (691 of 720 wrong).
+    Rebinding any buffer restores the old addresses (232 to 235 of 240 wrong).
+
+# Our copying kernel, one word at a time (uncached reads)
+0 blocks: median 12622 us, which is the cost of starting a kernel. 12 x 64 KiB: 200842 us. 12 x 1.5 MiB: 4503889 us, 0.004 GB/s.
+
+# Where the time goes with `address`, 2026-12-22, charging, 89%, no other benchmark running
+# Scratch tests, build/npu/probe/switch_cost.cpp and scale_cost.cpp. Outputs were not checked in these two.
+== 12 experts, six cases interleaved, medians of 400, two runs
+unchanged                                   559 and 525 us
+boost hint changed, same addresses          738 and 721 us
+same experts in other slots                 744 and 716 us
+new experts                                 757 and 729 us
+unchanged, after another program had run    556 and 527 us, so weights not used just before cost nothing extra
+new experts, after another program had run  772 and 748 us
+    The driver's reload of the command list costs about 190 us. New experts add about 10 to 20 us.
+== one launch against the number of experts, medians of 400, two runs in opposite order
+experts   list      unchanged        with a reload    reload
+ 1         4 KiB    209 and  163 us   389 and  321 us  180 and 158 us
+ 3         8 KiB    247 and  325 us   454 and  478 us  207 and 153 us
+ 6        16 KiB    323 and  363 us   510 and  667 us  187 and 303 us
+12        28 KiB    543 and  514 us   761 and  704 us  218 and 190 us
+24        56 KiB   1098 and  964 us  1398 and 1196 us  300 and 232 us
+    The reload grows little with the list. A launch costs about 150 us and each expert about 35 us.

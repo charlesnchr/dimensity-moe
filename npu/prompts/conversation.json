@@ -1,0 +1,20 @@
+{
+  "request": {
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "repeat_penalty": 1.05,
+    "seed": 42,
+    "max_tokens": 256,
+    "stream": true,
+    "stream_options": {"include_usage": true},
+    "reasoning_effort": "none",
+    "chat_template_kwargs": {"enable_thinking": false, "think": false, "reasoning_effort": "none", "effort": "none"}
+  },
+  "turns": [
+    {"id": "visit", "content": "I'm helping run a Saturday visit to a railway museum for twelve volunteers. The coach leaves Cambridge at 08:45 and we meet at the museum's north entrance at 10:15. We have a guided tour at 11:00, lunch is undecided and the coach home leaves at 16:30. Draft a friendly email of about 90 words. Don't invent any arrangements."},
+    {"id": "change", "content": "A change of plan. The north entrance is closed, so use the east entrance. The guide is now coming at 11:30. All other times still stand. Write the updated itinerary as a short checklist I can read aloud. Include what's still undecided."},
+    {"id": "lunch", "content": "Half the group wants a packed lunch, the others would prefer a cafe. We don't yet know whether the venue allows food inside. Suggest a practical way to settle this today, with a backup plan if it's raining. About 100 words."},
+    {"id": "text", "content": "Now write a message to Sam in natural Danish, under 65 words. Include where and when to meet, the new tour time, the return coach time and the open lunch question. Just the message."}
+  ]
+}

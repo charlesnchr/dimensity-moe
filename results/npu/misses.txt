@@ -1,0 +1,279 @@
+How often Qwen4 wants an expert that is not loaded
+23 December 2026. Counted on the host, no phone timings.
+
+Recorded with npu/capture.py: the project's own CPU server with M-Compact weights and DFlash2 drafting, on six
+short chats, one conversation of four turns and six longer prompts. Every verification pass is in the record,
+rejected drafts included. Prompt passes fill the bank and are not counted. npu/misses.py replays the record.
+
+fixed     the experts used most in the other chats, never changed
+recent    starts the same, then a missing expert replaces the one with the lowest decaying score
+perfect   the same start, but evicts what is needed furthest in the future. No policy can do better.
+
+What fits: about 6 GiB is free on the phone before launch. In INT4 the dense weights of 40 layers take 0.82 GiB,
+the vocabulary 0.24 and the drafter about 0.12. An expert takes 1.5 MiB, so one place in every layer takes 60 MiB.
+That leaves room for 72 to 80 experts per layer. 96 would take 5.6 GiB and 192 would take 11.3 GiB.
+Below 4 bits (compact.txt) an expert takes 0.834 MiB, the dense weights 0.64 GiB and the vocabulary 0.18. That leaves
+room for about 152 per layer.
+
+Other settings of the replacement rule change little: 85 to 92 misses per pass with 48 loaded, 29 to 30 with 96.
+
+SIX EXPERTS PER TOKEN, as this project's CPU engine runs it. 2.25 tokens per pass.
+
+13 chats, 970 reply passes
+  1 tokens: 203 passes, 6.0 distinct experts a layer, 90% below 6
+  2 tokens: 199 passes, 9.31 distinct experts a layer, 90% below 12
+  3 tokens: 255 passes, 12.02 distinct experts a layer, 90% below 15
+  4 tokens: 152 passes, 14.73 distinct experts a layer, 90% below 19
+  5 tokens: 72 passes, 17.49 distinct experts a layer, 90% below 23
+  6 tokens: 34 passes, 19.82 distinct experts a layer, 90% below 26
+  7 tokens: 24 passes, 22.56 distinct experts a layer, 90% below 30
+  8 tokens: 21 passes, 24.44 distinct experts a layer, 90% below 32
+  9 tokens: 8 passes, 25.72 distinct experts a layer, 90% below 35
+  13 tokens: 2 passes, 35.67 distinct experts a layer, 90% below 44
+policy  loaded  tokens  passes  misses/layer  misses/pass  layers with a miss  passes with none
+fixed      48       1     203       2.932        117.3             36.8             0.0%
+fixed      48     2-4     606       5.343        213.7             39.1             0.0%
+fixed      48      5+     161      11.976        479.1             39.9             0.0%
+fixed      48     all     970       5.939        237.6             38.7             0.0%
+fixed      64       1     203       2.445         97.8             34.4             0.0%
+fixed      64     2-4     606       4.291        171.6             37.9             0.0%
+fixed      64      5+     161      10.058        402.3             39.9             0.0%
+fixed      64     all     970       4.862        194.5             37.5             0.0%
+fixed      80       1     203       2.038         81.5             31.5             0.0%
+fixed      80     2-4     606       3.472        138.9             36.3             0.0%
+fixed      80      5+     161       8.465        338.6             39.7             0.0%
+fixed      80     all     970       4.001        160.0             35.9             0.0%
+fixed      96       1     203       1.716         68.6             28.5             0.0%
+fixed      96     2-4     606       2.815        112.6             34.2             0.0%
+fixed      96      5+     161       7.082        283.3             39.2             0.0%
+fixed      96     all     970       3.293        131.7             33.8             0.0%
+fixed     128       1     203       1.188         47.5             22.4             0.0%
+fixed     128     2-4     606       1.805         72.2             28.7             0.0%
+fixed     128      5+     161       4.763        190.5             37.1             0.0%
+fixed     128     all     970       2.167         86.7             28.8             0.0%
+fixed     152       1     203       0.932         37.3             18.0             0.0%
+fixed     152     2-4     606       1.307         52.3             24.1             0.0%
+fixed     152      5+     161       3.459        138.3             34.0             0.0%
+fixed     152     all     970       1.585         63.4             24.4             0.0%
+fixed     160       1     203       0.874         35.0             16.9             0.0%
+fixed     160     2-4     606       1.181         47.2             22.7             0.0%
+fixed     160      5+     161       3.118        124.7             32.8             0.0%
+fixed     160     all     970       1.438         57.5             23.1             0.0%
+fixed     192       1     203       0.615         24.6             11.8             3.5%
+fixed     192     2-4     606       0.691         27.6             15.6             0.3%
+fixed     192      5+     161       1.739         69.6             25.6             0.0%
+fixed     192     all     970       0.849         34.0             16.4             0.9%
+fixed     224       1     203       0.330         13.2              7.0            15.3%
+fixed     224     2-4     606       0.303         12.1              7.7             6.6%
+fixed     224      5+     161       0.712         28.5             14.7             0.6%
+fixed     224     all     970       0.376         15.1              8.7             7.4%
+recent     48       1     203       0.615         24.6             16.0             0.0%
+recent     48     2-4     606       1.936         77.5             27.9             0.0%
+recent     48      5+     161       4.788        191.5             35.6             0.0%
+recent     48     all     970       2.133         85.3             26.7             0.0%
+recent     64       1     203       0.403         16.1             11.7             0.0%
+recent     64     2-4     606       1.299         52.0             22.9             0.0%
+recent     64      5+     161       3.371        134.8             32.6             0.0%
+recent     64     all     970       1.455         58.2             22.2             0.0%
+recent     80       1     203       0.277         11.1              8.7             3.5%
+recent     80     2-4     606       0.898         35.9             18.5             0.0%
+recent     80      5+     161       2.392         95.7             29.3             0.0%
+recent     80     all     970       1.016         40.6             18.2             0.7%
+recent     96       1     203       0.199          8.0              6.5             3.9%
+recent     96     2-4     606       0.638         25.5             15.0             0.0%
+recent     96      5+     161       1.716         68.7             25.9             0.0%
+recent     96     all     970       0.725         29.0             15.0             0.8%
+recent    128       1     203       0.106          4.2              3.8            10.8%
+recent    128     2-4     606       0.329         13.2              9.4             1.5%
+recent    128      5+     161       0.978         39.1             19.6             0.0%
+recent    128     all     970       0.390         15.6              9.9             3.2%
+recent    152       1     203       0.063          2.5              2.3            23.2%
+recent    152     2-4     606       0.200          8.0              6.3             3.3%
+recent    152      5+     161       0.651         26.0             15.3             0.6%
+recent    152     all     970       0.246          9.9              7.0             7.0%
+recent    160       1     203       0.055          2.2              2.0            26.6%
+recent    160     2-4     606       0.171          6.8              5.5             5.3%
+recent    160      5+     161       0.565         22.6             13.9             0.6%
+recent    160     all     970       0.212          8.5              6.2             9.0%
+recent    192       1     203       0.026          1.1              1.0            45.3%
+recent    192     2-4     606       0.081          3.2              2.9            15.8%
+recent    192      5+     161       0.290         11.6              8.4             1.2%
+recent    192     all     970       0.104          4.2              3.4            19.6%
+recent    224       1     203       0.010          0.4              0.4            71.9%
+recent    224     2-4     606       0.026          1.1              1.0            50.7%
+recent    224      5+     161       0.109          4.4              3.7            12.4%
+recent    224     all     970       0.037          1.5              1.3            48.8%
+perfect    48       1     203       0.342         13.7             10.1             2.5%
+perfect    48     2-4     606       1.101         44.0             20.8             0.0%
+perfect    48      5+     161       2.872        114.9             30.8             0.0%
+perfect    48     all     970       1.236         49.4             20.2             0.5%
+perfect    64       1     203       0.215          8.6              6.9             3.9%
+perfect    64     2-4     606       0.678         27.1             15.4             0.2%
+perfect    64      5+     161       1.839         73.5             26.1             0.0%
+perfect    64     all     970       0.774         30.9             15.4             0.9%
+perfect    80       1     203       0.143          5.7              4.8             6.4%
+perfect    80     2-4     606       0.444         17.8             11.6             0.2%
+perfect    80      5+     161       1.251         50.0             21.9             0.0%
+perfect    80     all     970       0.515         20.6             11.9             1.4%
+perfect    96       1     203       0.102          4.1              3.6            11.8%
+perfect    96     2-4     606       0.310         12.4              8.9             1.2%
+perfect    96      5+     161       0.908         36.3             18.5             0.0%
+perfect    96     all     970       0.365         14.6              9.4             3.2%
+perfect   128       1     203       0.056          2.2              2.0            28.1%
+perfect   128     2-4     606       0.176          7.0              5.7             4.1%
+perfect   128      5+     161       0.550         22.0             13.8             0.0%
+perfect   128     all     970       0.213          8.5              6.3             8.5%
+perfect   152       1     203       0.040          1.6              1.5            37.9%
+perfect   152     2-4     606       0.124          5.0              4.2             8.2%
+perfect   152      5+     161       0.397         15.9             11.0             0.6%
+perfect   152     all     970       0.152          6.1              4.7            13.2%
+perfect   160       1     203       0.036          1.5              1.4            40.4%
+perfect   160     2-4     606       0.109          4.3              3.7            10.1%
+perfect   160      5+     161       0.356         14.2             10.1             1.2%
+perfect   160     all     970       0.135          5.4              4.3            14.9%
+perfect   192       1     203       0.020          0.8              0.7            53.2%
+perfect   192     2-4     606       0.059          2.4              2.1            25.2%
+perfect   192      5+     161       0.205          8.2              6.5             3.7%
+perfect   192     all     970       0.075          3.0              2.6            27.5%
+perfect   224       1     203       0.008          0.3              0.3            75.9%
+perfect   224     2-4     606       0.021          0.8              0.8            56.9%
+perfect   224      5+     161       0.083          3.3              2.9            16.8%
+perfect   224     all     970       0.029          1.1              1.1            54.2%
+
+EIGHT EXPERTS PER TOKEN, Qwen's own setting. 2.18 tokens per pass.
+
+13 chats, 1128 reply passes
+  1 tokens: 270 passes, 8.0 distinct experts a layer, 90% below 8
+  2 tokens: 226 passes, 12.03 distinct experts a layer, 90% below 15
+  3 tokens: 301 passes, 15.71 distinct experts a layer, 90% below 20
+  4 tokens: 158 passes, 19.1 distinct experts a layer, 90% below 25
+  5 tokens: 67 passes, 22.24 distinct experts a layer, 90% below 28
+  6 tokens: 50 passes, 26.43 distinct experts a layer, 90% below 34
+  7 tokens: 22 passes, 28.6 distinct experts a layer, 90% below 37
+  8 tokens: 20 passes, 31.75 distinct experts a layer, 90% below 41
+  9 tokens: 7 passes, 32.1 distinct experts a layer, 90% below 43
+  12 tokens: 3 passes, 41.38 distinct experts a layer, 90% below 55
+  13 tokens: 3 passes, 42.59 distinct experts a layer, 90% below 57
+  16 tokens: 1 passes, 47.85 distinct experts a layer, 90% below 60
+policy  loaded  tokens  passes  misses/layer  misses/pass  layers with a miss  passes with none
+fixed      48       1     270       4.086        163.4             38.6             0.0%
+fixed      48     2-4     685       7.688        307.5             39.8             0.0%
+fixed      48      5+     173      16.969        678.8             40.0             0.0%
+fixed      48     all    1128       8.249        329.9             39.5             0.0%
+fixed      64       1     270       3.427        137.1             37.3             0.0%
+fixed      64     2-4     685       6.411        256.4             39.3             0.0%
+fixed      64      5+     173      14.763        590.5             40.0             0.0%
+fixed      64     all    1128       6.978        279.1             38.9             0.0%
+fixed      80       1     270       2.848        113.9             35.5             0.0%
+fixed      80     2-4     685       5.307        212.3             38.7             0.0%
+fixed      80      5+     173      12.669        506.8             40.0             0.0%
+fixed      80     all    1128       5.847        233.9             38.1             0.0%
+fixed      96       1     270       2.369         94.8             33.4             0.0%
+fixed      96     2-4     685       4.428        177.1             37.7             0.0%
+fixed      96      5+     173      10.891        435.6             39.9             0.0%
+fixed      96     all    1128       4.926        197.1             37.0             0.0%
+fixed     128       1     270       1.539         61.5             27.2             0.0%
+fixed     128     2-4     685       2.968        118.7             34.2             0.0%
+fixed     128      5+     173       7.640        305.6             39.4             0.0%
+fixed     128     all    1128       3.342        133.7             33.3             0.0%
+fixed     152       1     270       1.073         42.9             21.4             0.0%
+fixed     152     2-4     685       2.176         87.0             29.9             0.0%
+fixed     152      5+     173       5.632        225.3             38.0             0.0%
+fixed     152     all    1128       2.442         97.7             29.1             0.0%
+fixed     160       1     270       0.948         37.9             19.3             0.0%
+fixed     160     2-4     685       1.966         78.7             28.5             0.0%
+fixed     160      5+     173       5.070        202.8             37.3             0.0%
+fixed     160     all    1128       2.199         87.9             27.6             0.0%
+fixed     192       1     270       0.575         23.0             12.5             0.4%
+fixed     192     2-4     685       1.207         48.3             20.6             0.0%
+fixed     192      5+     173       2.964        118.6             32.2             0.0%
+fixed     192     all    1128       1.325         53.0             20.5             0.1%
+fixed     224       1     270       0.268         10.7              6.2             7.4%
+fixed     224     2-4     685       0.575         23.0             11.7             1.2%
+fixed     224      5+     173       1.249         50.0             21.8             0.0%
+fixed     224     all    1128       0.605         24.2             11.9             2.5%
+recent     48       1     270       0.997         39.9             22.0             0.0%
+recent     48     2-4     685       3.012        120.5             32.3             0.0%
+recent     48      5+     173       7.723        308.9             38.2             0.0%
+recent     48     all    1128       3.252        130.1             30.7             0.0%
+recent     64       1     270       0.672         26.9             16.9             0.0%
+recent     64     2-4     685       2.085         83.4             27.9             0.0%
+recent     64      5+     173       5.543        221.7             36.3             0.0%
+recent     64     all    1128       2.277         91.1             26.6             0.0%
+recent     80       1     270       0.461         18.4             12.7             0.0%
+recent     80     2-4     685       1.469         58.8             23.8             0.0%
+recent     80      5+     173       3.973        158.9             33.7             0.0%
+recent     80     all    1128       1.612         64.5             22.6             0.0%
+recent     96       1     270       0.328         13.1              9.8             0.0%
+recent     96     2-4     685       1.049         42.0             20.0             0.0%
+recent     96      5+     173       2.842        113.7             31.0             0.0%
+recent     96     all    1128       1.151         46.1             19.2             0.0%
+recent    128       1     270       0.158          6.3              5.3             3.3%
+recent    128     2-4     685       0.542         21.7             13.3             0.0%
+recent    128      5+     173       1.487         59.5             24.5             0.0%
+recent    128     all    1128       0.595         23.8             13.1             0.8%
+recent    152       1     270       0.092          3.7              3.3            10.0%
+recent    152     2-4     685       0.328         13.1              9.2             0.1%
+recent    152      5+     173       0.977         39.1             19.8             0.6%
+recent    152     all    1128       0.371         14.8              9.4             2.6%
+recent    160       1     270       0.078          3.1              2.8            16.3%
+recent    160     2-4     685       0.277         11.1              8.1             1.0%
+recent    160      5+     173       0.847         33.9             18.3             0.6%
+recent    160     all    1128       0.317         12.7              8.4             4.6%
+recent    192       1     270       0.037          1.5              1.4            37.8%
+recent    192     2-4     685       0.130          5.2              4.3             8.3%
+recent    192      5+     173       0.457         18.3             12.1             0.6%
+recent    192     all    1128       0.158          6.3              4.8            14.2%
+recent    224       1     270       0.013          0.5              0.5            70.0%
+recent    224     2-4     685       0.042          1.7              1.6            35.5%
+recent    224      5+     173       0.157          6.3              5.1             4.6%
+recent    224     all    1128       0.053          2.1              1.8            39.0%
+perfect    48       1     270       0.561         22.4             14.6             0.0%
+perfect    48     2-4     685       1.765         70.6             26.2             0.0%
+perfect    48      5+     173       4.920        196.8             35.3             0.0%
+perfect    48     all    1128       1.961         78.4             24.8             0.0%
+perfect    64       1     270       0.357         14.3             10.4             0.0%
+perfect    64     2-4     685       1.125         45.0             20.7             0.0%
+perfect    64      5+     173       3.160        126.4             31.4             0.0%
+perfect    64     all    1128       1.254         50.1             19.9             0.0%
+perfect    80       1     270       0.234          9.4              7.4             1.1%
+perfect    80     2-4     685       0.738         29.5             16.1             0.0%
+perfect    80      5+     173       2.091         83.7             27.4             0.0%
+perfect    80     all    1128       0.825         33.0             15.8             0.3%
+perfect    96       1     270       0.154          6.2              5.2             3.7%
+perfect    96     2-4     685       0.501         20.1             12.4             0.0%
+perfect    96      5+     173       1.435         57.4             23.4             0.0%
+perfect    96     all    1128       0.561         22.5             12.4             0.9%
+perfect   128       1     270       0.077          3.1              2.8            10.7%
+perfect   128     2-4     685       0.256         10.3              7.6             1.2%
+perfect   128      5+     173       0.752         30.1             16.9             0.6%
+perfect   128     all    1128       0.289         11.6              7.9             3.4%
+perfect   152       1     270       0.050          2.0              1.8            28.1%
+perfect   152     2-4     685       0.165          6.6              5.3             4.1%
+perfect   152      5+     173       0.501         20.0             13.1             0.6%
+perfect   152     all    1128       0.189          7.6              5.7             9.3%
+perfect   160       1     270       0.044          1.7              1.6            33.0%
+perfect   160     2-4     685       0.144          5.8              4.7             5.4%
+perfect   160      5+     173       0.441         17.6             12.0             0.6%
+perfect   160     all    1128       0.165          6.6              5.1            11.3%
+perfect   192       1     270       0.025          1.0              0.9            54.8%
+perfect   192     2-4     685       0.078          3.1              2.7            18.7%
+perfect   192      5+     173       0.257         10.3              7.9             2.9%
+perfect   192     all    1128       0.093          3.7              3.1            24.9%
+perfect   224       1     270       0.010          0.4              0.4            76.3%
+perfect   224     2-4     685       0.030          1.2              1.1            45.0%
+perfect   224      5+     173       0.102          4.1              3.5            11.6%
+perfect   224     all    1128       0.036          1.4              1.3            47.3%
+
+CHECK: the six older traces of 72 tokens (build/mali/kernels/trace37), whose hashes match results/mali/routes-host.json
+
+6 chats, 195 reply passes
+policy  loaded  tokens  passes  misses/layer  misses/pass  layers with a miss  passes with none
+recent     48     all     195       2.041         81.6             27.9             0.0%
+recent     64     all     195       1.425         57.0             23.8             0.0%
+recent     80     all     195       1.063         42.5             20.5             0.0%
+recent     96     all     195       0.813         32.5             17.7             0.0%
+recent    128     all     195       0.491         19.6             12.5             0.5%
+recent    160     all     195       0.296         11.8              8.2             5.1%
+recent    192     all     195       0.157          6.3              4.8            15.9%
+recent    224     all     195       0.075          3.0              2.6            32.3%

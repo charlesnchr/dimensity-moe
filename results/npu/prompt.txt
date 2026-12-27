@@ -1,0 +1,87 @@
+READING A PROMPT, 50 TO 400 TOKENS A SECOND
+23 December 2026, OPPO Find X9 Pro, MT6993. All 40 layers with our weights below 4 bits, npu/prompt.h with the networks of
+npu/prompt.py. The display was off and the phone was not charging. With the display off, Android holds the CPU's cores at
+1.5 to 2.0 GHz. With it on they reach 2.0 to 2.9, so an app would be somewhat faster.
+
+SPEED, tokens a second up to the first word of the reply, with the final program and the phone at 36 degrees before
+tokens   before     now
+18       34 to 45     62, 63                     0.29 s. The networks take 128 tokens, so a short prompt costs nearly as much as those
+249      50 to 52    360, 365, 368, 372          in a row. 308 for the second prompt after a start, 163 for the first
+723      -           443, 454, 460
+998      -           345, 373
+2,144    -           306, 385
+3,910    did not fit 245, 391, and 402 in an earlier run
+The first prompt after a start has to bring in its experts from flash. In other runs it took 870 to 1,200 ms, here 1,517.
+Runs differ a lot, because the threads that help have the lowest priority and give way to whatever Android does. In the 245 run every
+step took twice as long. The best runs were 398 for 249 tokens and 498 for 723. On a phone at 38 to 40 degrees the long text took
+290 to 365.
+The Snapdragon project's table, 8 Elite Gen 5: 381 tokens/s with Q3_K weights for 4,096 tokens, 509 with Q2_K in interactive use.
+Their own text for that app is the one of 249 tokens. The reply to it is written at 36.9 tokens/s now, 38.3 and 38.9 before.
+
+REPLIES, six questions, 100 words each, the old and the new program in turn, twice each
+                               tokens/s       ms a pass     experts missing a pass
+before, 176 places a layer     31.4, 31.6     75.4, 75.0    7.1
+now, 168 places                29.2, 28.4     77.0, 78.2    8.7, 8.6
+The wide networks take the room of 8 experts a layer, which costs about 2.5 ms a pass. The rest is that the replies' wording differs,
+and with it how many guesses are right (2.37 a pass before, 2.25 and 2.22 now). In one process, three questions, prompts read in
+either way: 30.4 tokens/s after the fast way and 28.2 after the slow one, with 2.39 and 2.38 tokens a pass.
+A first version made replies slower, 26 tokens/s: it let a prompt's experts count three times too much, so they stayed too long.
+
+IS IT STILL RIGHT?
+The residual in the middle of every layer against exact arithmetic with the same weights, 249 tokens, median error over 17 tokens:
+layer      0       4       8      12      16      20      24      28      32      36      39
+before   0.0022  0.0032  0.0059  0.019   0.035   0.051   0.114   0.087   0.091   0.102   0.104
+now      0.0026  0.0023  0.0053  0.015   0.028   0.048   0.105   0.085   0.089   0.093   0.098
+In a document of 3,910 tokens it found a pass phrase from the first tenth and gave a correct summary.
+Six replies of 100 words after prompts read the fast way: 563 words are the first choice of exact arithmetic (95, 97, 99, 92, 84 and
+96). It was 557 before.
+What the drafter remembers of a prompt is within 0.1% of what its usual network makes of the same inputs.
+The first word after the first N tokens of a text, for 29 lengths from 1 to 700 with all limits of a lot (127, 128, 129, 255, 256, 257,
+383, 384, 385, 512, 513): 24 are exact arithmetic's first choice. Four others were near ties, with leads of 0.09 to 0.45. After 5
+tokens the lead was 1.97, and there the old way fails too and the new one was right in another run.
+
+WHERE THE TIME GOES, 249 tokens, about 640 ms on a cool phone
+the experts                          250 ms    4.8 runs a layer for 132 different experts. 25 of it waiting for flash
+the CPU: DeltaNet's convolution 41, its solver 75, gates 45, norms and sums 52, choosing 12
+waiting for the NPU's other networks 121
+the NPU has work for 480 ms in all
+
+ONE LOT OF 128 TOKENS ON THE NPU, us, launch of 140 included
+a mix's two matrices                 280      with norms, gates and sums on the NPU 1,440
+DeltaNet's projections               495      4 tokens: 347
+DeltaNet's state for all             770      two thirds of it are reading and writing 7 MB
+the last matrix, in halves           280      in one piece 600, because it does not fit on the chip
+attention, 248 earlier tokens      1,460      1,016 earlier: 1,770
+router and shared expert             220
+experts, 48 slots of 8 or 16 rows  1,070      with other experts each time 1,300, with 48 empty slots 780
+experts, 16 slots of 64 rows         760
+a slot with 8, 16, 32, 64, 128 rows   -, 19, 23, 36, 69
+Factors that arrive as inputs cost the same as constants. A bias costs 140 for 8,192 outputs, and next to nothing on the CPU.
+
+DELTANET'S STATE ON THE CPU, us for one of 32 heads and 128 tokens
+the whole recurrence, vector unit    240 to 720, by core
+the whole recurrence, matrix unit    50 alone, 100 to 160 in the program
+only what the tokens change for each other: vector unit 80 to 250, matrix unit 21, with three threads 15 a head
+The matrix unit takes a 16 x 16 product in 0.9 ns, of pairs of 16-bit numbers too. In short bursts it needs 1.5 to 2.2 ns, because
+it lowers its clock. A second thread that keeps it busy meanwhile does not help much.
+
+EXPERTS THAT ARE NOT IN MEMORY
+The flash gives 2.1 GB/s at best, with 8 or more reads of whole experts at once. That is 0.4 ms for each.
+The next layer's router on this layer's input, 249 tokens, 27 missing: the six best of each token name 75% of them, and 69% of the
+names are right. Eight best 84% and 64%. With the next layer's mix on the middle of this one 91%, for two more launches a layer.
+Read early, the first prompt takes 870 to 1,100 ms and not 1,200 to 1,500. When fewer than 12 are missing it does not pay.
+
+DID NOT HELP, OR NOT YET
+one more copy of the light network    within the noise, and takes 80 MiB
+threads that rest while they wait     as fast over 3,910 tokens, 5 to 10% slower for short prompts, and 1.3 degrees of warming, not 1.9.
+                                      They now wait in a loop for a few us and rest after that.
+rows of 32 for all experts            fewer runs, but all rows are read and written, used or not
+several executions of a network       share one command list
+normal priority for the helping threads   4% slower, and single launches of 4 ms
+lots of 32 tokens for short prompts   not built. 18 tokens take as long as 128.
+
+
+AGAIN ON 27 DECEMBER, the same passage six times in a row, 260 tokens with Qwen4's own form of the prompt, on battery, display off
+first run, skin below 36 degrees before      242, 292, 256, 251, 290, 270 tokens/s     replies 42.0 tokens/s
+second run                                   169, 256, 70, 65, 139, 190                replies 34.9
+So 360 to 372 is what it can do and not what it always does.

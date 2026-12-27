@@ -1,0 +1,14 @@
+[project]
+name = "mediatek-npu-engine"
+version = "0.1.0"
+description = "Inference engine for a 35B mixture-of-experts model on the MediaTek Dimensity 9500 NPU, with its own assembler and weight encoder"
+license = "MIT AND AGPL-3.0-only"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "ai-edge-litert[npu-mediatek]==2.5.0",
+    "numpy>=2,<3",
+]
+
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]

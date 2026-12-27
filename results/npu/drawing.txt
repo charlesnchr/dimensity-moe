@@ -1,0 +1,20 @@
+Words drawn from the model's chances and not always the best one, OPPO Find X9 Pro, 26 December 2026, on battery with the display off.
+chat grams.records 256 700, MAIN=64, the short mode, thinking off in all prompts. The three ways took turns prompt by prompt.
+
+47 HumanEval problems: 0 to 5, and every second one from 82 to 162. "Complete this Python
+function", at most 500 words. Each answer ran against the problem's own tests on the PC, without network, ten seconds at most. All 164 given
+solutions pass there, and none of 30 empty ones.
+
+                                    passed     ended by itself   tokens/s, four runs       tokens a pass
+always the best word                38 of 47   43                59.9, 60.2, 60.0, 57.5    7.06, 6.60, 6.64, 6.36
+heat 0.7, top-p 0.8, top-k 20       40 of 47   44                60.3, 62.7, 62.4, 57.9    7.10, 6.91, 6.96, 6.46
+heat 1, top-p 0.95, top-k 20        37 of 47   42                50.6, 54.0, 53.6, 54.5    5.83, 5.76, 5.63, 5.95
+All answers of a way together: 59.3, 60.9 and 53.7 tokens/s.
+The ways differ on 11 of the 47 problems, in both directions, so this shows no difference in quality. The skin went from 36 to 43 degrees.
+
+Whether the drafter should draw its guesses too (rejection sampling), six prompts, always seven guesses, chance that a guess passes:
+                 places   drawn    its best word
+heat 1           593      0.860    0.865
+heat 0.7         590      0.868    0.868
+So it goes on with its best word, and nothing else had to change.
+To pick the words takes 0.77 to 0.81 ms a pass with all chances and 0.39 with the best word alone, of 100 to 120.

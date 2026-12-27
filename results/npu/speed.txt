@@ -1,0 +1,75 @@
+FROM 9 TO 31 TOKENS A SECOND, the whole model on the phone with a drafter. decode.txt has what followed.
+23 December 2026, OPPO Find X9 Pro, MT6993. All 40 layers, our weights below 4 bits, six experts a token, thinking off,
+always the most likely word. The phone was not charging while it wrote the replies below, and at most 37 degrees warm before.
+
+REPLIES, npu/chat.cpp with 176 places a layer and the 24 experts in each program, so 200 of 256 on average
+                                                            tokens/s   tokens a pass   ms a pass
+"Explain to a ten-year-old why the sea has tides", 330 words   31.8        2.18           68.6     8.9 this morning
+six questions, 100 words each, together                       30.8        2.37           76.7
+   maths 44.3, code 38.5, email 28.8, sky 28.7, story 26.3, trip 26.0
+the same six without guesses (168 places)                    15.3 to 16.5   1
+Loading takes 20 s. About 950 MiB of memory stay available.
+
+THE SNAPDRAGON PROJECT'S OWN TEXTS, npu/converse.py theirs
+Their app's benchmark: a technical passage, then 64 words of a numbered summary. Their question about rain, 64 words here.
+app      38.3, 38.9 tokens/s with the final program. 37.8 to 39.0 in the four runs before it. 2.78 tokens a pass, 72 ms.
+rain     25.1, 25.3
+Their table for the Snapdragon 8 Elite Gen 5: 38.6 interactive and 35.8 greedy with Q4_0 weights, 52.6 with Q3_K, 76.7 with
+Q2_K. It does not say which text belongs to which row. Our weights are smaller than Q4_0, 2.2 to 3 bits, so 52.6 and 76.7
+are the fairer goals for the future.
+prompt   50 to 52 tokens/s for the 249 tokens of the passage. Theirs: 381 to 509. We read a prompt four tokens at a time.
+         This has changed since. See prompt.txt: about 390 tokens/s for the same passage.
+
+WHERE A PASS GOES, ms, six questions
+the 41 networks 61.9      first 1.0, 29 with DeltaNet 1.5 each, 10 with attention 1.4 each, last with the word scores 4.7
+missing experts  6.2      7.1 of them in 5.7 layers
+the drafter      5.2      4.5 of it on the NPU
+choosing experts 1.7      0.04 a layer
+the rest         1.5      n-grams, embeddings, picking the words
+
+IS IT STILL RIGHT?
+Words that are the first choice of exact arithmetic with the same weights, given the same text before them:
+six replies of 100 words   557 of 600 (93%), from 86 to 99 each     tides, 330 words   306 (93%), 297 this morning
+With and without guesses the replies part after 0 to 62 words, and one never does. The order in which the experts' results
+are added depends on what ran before, and 16-bit rounding then decides near-ties. Neither version is more right.
+
+THE DRAFTER, DFlash2 from RadixArk/Qwen4-35B-A3B-Dflash2, npu/draft.py
+Tokens a pass on replies that the phone wrote, if so many tokens are checked at a time, full precision:
+         code   maths  trip   email  tides  story  Danish  all seven
+2        1.88   1.97   1.67   1.69   1.65   1.52   1.24    1.63
+4        3.25   3.60   2.19   2.17   2.25   1.90   1.31    2.17
+8        4.97   6.04   2.32   2.35   2.47   1.92   1.35    2.43
+Below 4 bits (2.94), with four rows and only 24,576 words: 2.08 at four, against 2.17. At 3.31 bits it is no better.
+incoai's version, tuned on long texts: 2.10 against 2.09 in this format on nine replies. Rows that may look ahead: +1%.
+On the phone the network's results are within 0.0016 of exact arithmetic. It takes 3.5 ms alone, 4.5 beside the CPU's work.
+
+WHAT MADE IT FASTER, one DeltaNet layer with new experts, four tokens, medians in us
+                                                        before   after
+the state read, for all tokens (without launch)          760      265     two causes, both many tiny matrix products:
+   correcting the tokens for each other, three times     267      in closed form, one product
+   the last norm, 128 products of one row                345      L2_NORMALIZATION with a channel for the 1e-6
+step:16, a whole layer                                  1740     1158
+a launch of an empty network                      365 to 475      145     cores that sleep take up to 0.6 ms to wake
+choosing experts, a layer                                350       40     buffers stay mapped, experts keep their slot
+an unused slot                                            17        9     points at one block of zeros in the cache
+a read of one expert, now and then                      1860      890     a small read every ms keeps the flash awake
+
+WHAT THE HARDWARE CHARGES
+launch 0.13 ms, and 0.13 more if the command list changed. Any setting that renews it costs the same.
+one more expert 0.017 to 0.019 ms. Large matrices are read at about 50 GB/s and are what limits a layer now.
+results are in memory 0.04 ms before compute() returns
+the PERFORMANCE scenario already gives full memory speed. Without it a layer takes 1.75 ms and not 1.27.
+
+DID NOT HELP
+forecasting experts from the residual one layer earlier   finds 73% of a token's six among six guesses and halves the
+      missing ones, but the reads slow the NPU as much as they save. Two layers earlier: 64%, slower still.
+other layouts of the experts, other ways to add the four streams     within 1%
+53 compiler options, one at a time   17 of them were timed: all within 2%. Every compile gives another program, equally fast.
+NeuronExecution_startComputeWithDependencies   reports success and never runs
+NEURON_QOS_KIND_SYSTEM_DDR_BOOST at 100   compute() returns 5. 99 works and equals the PERFORMANCE scenario.
+asking for faster cores with sched_setattr   not permitted from the adb shell. The fast cores stayed at 2.0 of 4.2 GHz.
+a second and third thread that launch in turn   would save 1.6 ms a pass and keep three cores busy. Not built.
+
+HEAT
+At 44 degrees on the skin, after an hour of tests while charging, the networks took 71 to 75 ms and not 61. The benchmarks now
+wait for 37 degrees. How long the speed lasts in one long chat has not been measured.

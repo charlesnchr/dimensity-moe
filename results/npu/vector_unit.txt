@@ -1,0 +1,67 @@
+# Vector unit (MVPU / mtk-dsp) reachability and capability
+# OPPO Find X9 Pro, Dimensity 9500 (MT6993), 2026-12-22T20:10Z
+# Probe: npu/probe_vector.cpp via NeuronCompilation_createForDevices([mtk-dsp]).
+# Corrections, 2026-12-22: the 1xN sweeps stop at 65,536 because of a per-dimension limit.
+#   1024x1024 runs, so read "does NOT fit" below as "not accepted".
+# These runs did not wait for other benchmarks on the phone, so treat the timings as rough.
+
+devices (2): [0]mtk-dsp [1]mtk-mdla
+
+support matrix (1=device accepts the op)
+op                 mtk-dsp    mtk-mdla  
+ADD                1          1         
+MUL                1          1         
+SUB                0          1         
+DIV                1          1         
+MAXIMUM            0          0         
+POW                0          0         
+LOGISTIC           0          1         
+TANH               1          1         
+RELU               0          1         
+HARD_SWISH         0          1         
+GELU               0          1         
+RSQRT              0          1         
+EXP                1          1         
+ABS                0          1         
+NEG                0          1         
+SOFTMAX            1          1         
+FULLY_CONNECTED    0          1         
+BATCH_MATMUL       0          1         
+GATHER             1          0         
+DEQUANTIZE         1          1         
+RESHAPE            1          1         
+CONCATENATION      1          1         
+TOPK_V2            1          0         
+SELECT             1          0         
+
+vector device = mtk-dsp
+small ops:
+  MUL              best    226 us over 20   0.0 GB/s moved
+  TANH             best    148 us over 20   0.0 GB/s moved
+  EXP              best    134 us over 20   0.0 GB/s moved
+  SOFTMAX          best    245 us over 20   0.0 GB/s moved
+  DEQUANTIZE       best    188 us over 20   0.0 GB/s moved
+  CONCATENATION    best    288 us over 20   0.0 GB/s moved
+  GATHER           best    337 us over 20   0.0 GB/s moved
+  LOGISTIC(MDLA)   does NOT fit the vector unit (finish rc=6)
+  FULLY_CONN(MDLA) does NOT fit the vector unit (finish rc=6)
+
+DEQUANTIZE size sweep (find the vector-unit working-set ceiling):
+  DEQUANT 1K       best    337 us over 20   0.0 GB/s moved
+  DEQUANT 4K       best    372 us over 20   0.0 GB/s moved
+  DEQUANT 8K       best    268 us over 20   0.1 GB/s moved
+  DEQUANT 16K      best    288 us over 20   0.2 GB/s moved
+  DEQUANT 32K      best    499 us over 20   0.2 GB/s moved
+  DEQUANT 64K      does NOT fit the vector unit (finish rc=6)
+  DEQUANT 128K     does NOT fit the vector unit (finish rc=6)
+  DEQUANT 256K     does NOT fit the vector unit (finish rc=6)
+  DEQUANT 512K     does NOT fit the vector unit (finish rc=6)
+  DEQUANT 1024K    does NOT fit the vector unit (finish rc=6)
+
+MUL size sweep:
+  MUL 4K           best    437 us over 20   0.1 GB/s moved
+  MUL 16K          best    298 us over 20   0.3 GB/s moved
+  MUL 32K          best    476 us over 20   0.4 GB/s moved
+  MUL 64K          does NOT fit the vector unit (finish rc=6)
+  MUL 128K         does NOT fit the vector unit (finish rc=6)
+  MUL 256K         does NOT fit the vector unit (finish rc=6)

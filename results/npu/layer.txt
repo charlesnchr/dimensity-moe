@@ -1,0 +1,86 @@
+One complete real Qwen4 layer on the NPU
+23 December 2026, OPPO Find X9 Pro, MT6993. Times are medians of 100 runs, each network run twice in opposite order.
+
+Layer 20 of Qwen/Qwen4-35B-A3B: original weights, large matrices in INT4 with a scale per row, small ones in FP16.
+Inputs are eight tokens in a row that npu/capture.py recorded from a real reply, with their DeltaNet state. The
+reference is npu/layer.py in float64 with the same INT4 weights, so the errors are the NPU's alone. The reference
+itself agrees with the project's CPU engine, which holds 2-bit weights: the state to about 1%, the direction of the
+layer's change to a cosine of 0.84 to 0.95. INT4 itself moves the layer's output by 5 to 6%, the 2-bit engine by 9 to 13%.
+
+TIME, one launch each, about 0.15 ms of it for the launch
+
+                                                         1 token     2 tokens    3 tokens    4 tokens
+experts chosen by the CPU, distinct in the layer         6           10          12          15
+before the experts (mix, DeltaNet, mix, router)          1.08, 1.30              1.63, 1.62
+experts, shared expert, combine                          0.43, 0.48              0.69, 0.69
+both in one submission, as a model would run it          1.54, 1.50  1.91, 1.93  2.24, 2.29  2.55, 2.66
+
+Parts of it                                              1 token     3 tokens
+one hyper-connection mix and combine                     0.53, 0.51
+DeltaNet with its three projections                      1.07, 0.99  1.31, 1.32
+  only the convolution and the state read                0.65, 0.86  1.08, 1.25
+  only its two input projections (12.6 MB)               0.50, 0.50  0.51, 0.44  (4 tokens)
+a vocabulary slice, 32,768 of 248,320 outputs (33.5 MB)  1.11, 0.87  1.04, 1.06
+A last run from npu/layer_trial.py gave 2.07 and 2.22 ms for 3 tokens, and 1.92 and 1.76 for a layer that picks its own.
+The small parts vary a lot between runs. Launched alone, they may not raise the memory clock. Trust the full rows.
+
+THE NPU PICKS ITS OWN EXPERTS, 1 token, complete layers in one submission (layer 20's weights used again for each)
+1 layer    1.79, 1.94 ms
+4 layers   7.76, 7.81 ms, 1.95 a layer
+8 layers   14.95, 14.87 ms, 1.86 a layer
+Letting the CPU choose takes 1.5 ms a layer plus 0.19 for new addresses, so one long submission is not faster.
+All 13 picks were right. The final residual was within 0.0004, 0.0011 and 0.0016 of exact arithmetic.
+
+ERROR against exact arithmetic
+                          1 token   2 tokens  3 tokens  4 tokens
+residual after the step   0.0004    0.0004    0.0004    0.0004
+router scores             0.0005    0.0007    0.0006    0.0006
+input of the experts      0.0014    0.0012    0.0012    0.0011
+change of the state       0.0015    0.0017    0.0016    0.0015
+FP16 storage alone would put 0.0019 on the change of the state. Every pick of an expert was right.
+
+WHAT THE COMPILER REFUSED OR GOT WRONG
+wrong     INT4 weights that arrive at run time. npu/rebind.py repairs them, as before. Two commands have longer forms
+          with one more address, which the tool now knows.
+wrong     the size of an output whose first dimension is not 1: it is reported that many times too large. The data
+          are right and close together. Put a 1 in front of the shape. Rows of fewer than 4 values are padded.
+refused   a scale per row in the weights' type with floating-point inputs, in all 24 forms tried. A MUL after the
+          matrix does the same and is folded into the matrix command, so it costs nothing.
+refused   a MUL that broadcasts both of its inputs. A matrix product does it.
+missing   LOG, which DeltaNet's decay needs. A short series on a sigmoid replaces it.
+refused by the matrix unit: TOPK_V2, GATHER. They run on the vector unit.
+Everything else ran on the matrix unit: hyper-connections, DeltaNet, router and experts. The host compiler builds
+those networks in seconds. Only a network where the NPU picks the experts has to be compiled on the phone.
+
+WHAT MADE IT FASTER, 3 tokens before the experts
+first version, state updated once for all tokens         1.56 ms, 193 results stored, before counting its state in groups
+state rewritten for each token                           2.21, 2.09 ms, 107 stored
+state read once, updated by the CPU                      1.63, 1.62 ms, 86 stored, and in full precision
+A small operation costs roughly 6 to 10 us whatever its size. Splitting the state into groups that fit on chip added
+operations and made it slower: 0.84 ms in one group, 1.07 in four, 0.93 in eight, 1.02 in sixteen.
+
+THE CPU'S UPDATE of the state, 30 layers, in float32 from what the NPU returned
+3 tokens: 5.2 ms with one thread, 4.9 with two, three or four. 1 token: 6.4 to 6.6 ms. Best runs 3.2 to 4.0 ms.
+It can run while the NPU works on other layers, so it need not add to the pass.
+
+FLASH, 1.5 MiB experts read past the page cache from a file of 1 GiB (npu/flash.cpp)
+1 at a time    1.10 to 1.13 ms, 90% below 1.5 to 2.9
+4              3.2 ms, 0.80 each
+8              5.9 ms, 0.74 each
+32             22.6 ms, 0.71 each, 2.2 GB/s. More threads do not help.
+
+TIME PER PASS, from npu/budget.py with these numbers and the widths in misses.txt
+The average pass has 3.06 tokens and needs 12.0 experts a layer.
+40 layers              91 ms   from the steps above. The ten attention layers are assumed to cost the same.
+new expert addresses    8      0.19 ms a layer, from vector_code.txt
+vocabulary              7      scaled up from the slice
+drafting                4 to 14   4 is an estimate for the NPU, 14 was measured on the CPU
+missing experts         0 to 29   80 loaded. 0 if every read hides behind other work.
+total                   109 to 148 ms: 15 to 21 tokens/s at 2.25 tokens a pass, 12 to 17 at 1.83
+
+Allowed for 38 tokens/s: 59 ms at 2.25 tokens a pass, 48 ms at 1.83. The CPU build needs 110 ms today.
+Not counted: per-layer embeddings from flash, reading the attention cache, and the CPU's own work between launches.
+Reading the weights alone is 1.9 GB a pass: 35 ms at the best rate seen, 54 GB/s, and 47 ms at a typical 40.
+
+LATER: compact.txt has the same layer below 4 bits and on four matrix cores, which is faster. It also shows that
+plain INT4 is much less accurate in layer 33, which was not tested here.

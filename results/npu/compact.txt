@@ -1,0 +1,69 @@
+Weights below 4 bits on the NPU's matrix unit
+23 December 2026, OPPO Find X9 Pro, MT6993. Another session was using the phone between runs, so times are noisy.
+
+THE FORMAT
+The matrix unit decodes Huffman-coded weights in hardware. The compiler writes them with --mdla3-wt-pruned. Our
+encoder (npu/huffman.py) gives the compiler's bytes exactly for random matrices of 3, 4, 5, 7 and 15 values in both
+shapes of an expert's weights. Bits per weight, everything included:
+random ternary 1.73   any flat 2-bit code 2.08   normal, 5 values 2.20   normal, 7 values 2.65   normal, 15 values 3.68
+INT4 and INT8 weights take the same space. Results equal those of uncompressed weights to every digit shown.
+
+THE WEIGHTS of layer 20, from npu/compact.py constants
+experts        INT4, values -5 to 5            2.14 bits of code, 2.22 in all, 0.834 MiB each (1.5 in plain INT4)
+DeltaNet       INT8 with escapes, input 2.94, output 3.32 bits of code, 0.1 to 0.5% of weights escaped
+mixing         INT8 with escapes, 2.89 to 2.94   shared expert 2.67
+
+ACCURACY of the weights: error in a layer's change of the residual, against the original weights, mean of 8 real tokens
+             this format          plain INT4      the CPU engine's 2-bit weights
+layer 5      0.225, 2.48 bits     0.237           0.233
+layer 20     0.396, 2.57 bits     0.240           0.455
+layer 33     0.184, 2.52 bits     0.314           0.181
+Eight tokens per layer is a small sample, and whole answers have not been tested.
+Without escapes the errors were 0.29 in layer 5 and 0.33 in layer 33, at the same or more bits. Some DeltaNet weights
+are 56 times their row's rms and get clipped. Plain INT4 clips them too: its output projection alone puts an error of
+0.26 on layer 33. So this format beats plain INT4 in two of the three layers. Earlier INT4 results only looked at layer 20.
+A flat 2-bit code gave 0.66 in layer 20. Scaling columns by the size of their input did not help.
+
+TIME of one layer with fixed experts, one launch, the same weights in every row, medians of 100, two runs
+                                    1 token, 6 experts   3 tokens, 12 experts
+uncompressed, one matrix core       2.11, 1.91 ms        2.51, 2.38 ms
+uncompressed, four cores            1.66, 1.57           2.43, 2.31
+compressed, one core                1.49, 1.41           1.99, 1.99
+compressed, four cores              0.96, 0.94           1.54, 1.29
+"Uncompressed" holds experts in INT4 and the rest in INT8. With everything in INT4 and one core, layer.txt has 1.52
+and 2.27. Four cores need --num-mdla 4 --l1-size-kb 7168 --opt 3.
+Vocabulary slice of 32,768 outputs, 3 tokens: 0.70 and 0.78 ms compressed on four cores, 1.94 and 1.77 uncompressed on
+one. INT4 on one core took 1.05.
+
+OTHER EXPERTS IN EVERY RUN, chosen by the CPU, four cores, medians of 150, two runs
+A bank of 48 real experts that we encoded, 12 at random for each run, written into the command lists as addresses.
+                         1 token, 6     2 tokens, 10    3 tokens, 12    4 tokens, 15
+fixed experts            0.94, 0.96     1.32, 1.28      1.45, 1.37      1.63, 1.64 ms
+writing the choice       0.05, 0.05     0.06, 0.06      0.07, 0.07      0.08, 0.07
+running with it          1.10, 1.17     1.49, 1.41      1.60, 1.66      1.82, 1.86
+choice and run           1.15, 1.22     1.55, 1.48      1.66, 1.72      1.90, 1.93
+Checked against exact arithmetic for 16 random choices at each width, through the next layer up to its router: the
+worst error of the residual was 0.0004, as with INT4. DeltaNet's outputs were within 0.0021.
+
+FLASH, experts of 856 KiB, past the page cache
+1 at a time 0.70 ms, 4 at a time 0.48 each, 10 at a time 0.43 each. In INT4, 0.77 each in the same run.
+
+TIME PER PASS, from npu/budget.py
+average pass: 3.06 tokens, 12.0 experts a layer
+INT4, one matrix core: 40 layers 98 ms, vocabulary 7.0, missing experts 28.9 with 80 loaded, weights read 1893 MB
+   109 ms, 16.7 and 20.6 tokens/s at 1.83 and 2.25 a pass: drafting on the NPU, all reads hidden behind other work
+   148 ms, 12.4 and 15.2 tokens/s at 1.83 and 2.25 a pass: drafting on the CPU, nothing hidden
+below 4 bits, four cores: 40 layers 67 ms, vocabulary 4.6, missing experts 4.2 with 152 loaded, weights read 1302 MB
+    76 ms, 24.2 and 29.8 tokens/s at 1.83 and 2.25 a pass: drafting on the NPU, all reads hidden behind other work
+    90 ms, 20.4 and 25.1 tokens/s at 1.83 and 2.25 a pass: drafting on the CPU, nothing hidden
+allowed for 38 tokens/s: 48 ms at 1.83 tokens a pass, 59 ms at 2.25
+Assumed: the ten attention layers cost the same as DeltaNet layers, and drafting takes 4 ms on the NPU.
+Not counted: per-layer embeddings from flash, the attention cache and CPU work between launches.
+The CPU engine takes 110 ms today.
+
+DID NOT WORK
+--mdla5-wt-pruned           accepted, but changes nothing for this chip
+a 2-bit operand type        none among the numbers tried from 0 to 139, 8990 to 9199, 9990 to 10099 and 8192 to 8255
+--opt-aggressive with --opt-footprint --mdla-conv-exp 1 --mdla-ewe-exp   compiles, then compute() returns 11
+--mdla-dtr                  makes the host compiler fail
+the options of Google's own MT6993 build, or MediaTek's language model presets   no clear gain over the three above

@@ -1,0 +1,158 @@
+[
+  {
+    "id": "train",
+    "request": {
+      "temperature": 0,
+      "seed": 42,
+      "max_tokens": 144,
+      "cache_prompt": false,
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "chat_template_kwargs": {
+        "enable_thinking": false,
+        "think": false,
+        "effort": "none",
+        "reasoning_effort": "none"
+      },
+      "reasoning_effort": "none",
+      "messages": [
+        {
+          "role": "user",
+          "content": "My train departs at 17:10. I need to arrive 10 minutes before departure. Walking takes 18 minutes, plus 7 minutes for roadworks. When should I leave? Give the time first, then the calculation in one sentence."
+        }
+      ]
+    }
+  },
+  {
+    "id": "danish",
+    "request": {
+      "temperature": 0,
+      "seed": 42,
+      "max_tokens": 144,
+      "cache_prompt": false,
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "chat_template_kwargs": {
+        "enable_thinking": false,
+        "think": false,
+        "effort": "none",
+        "reasoning_effort": "none"
+      },
+      "reasoning_effort": "none",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Translate naturally into Danish. Return only the translation. I left my sunglasses on the kitchen table. Could you bring them to the beach?"
+        }
+      ]
+    }
+  },
+  {
+    "id": "status",
+    "request": {
+      "temperature": 0,
+      "seed": 42,
+      "max_tokens": 144,
+      "cache_prompt": false,
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "chat_template_kwargs": {
+        "enable_thinking": false,
+        "think": false,
+        "effort": "none",
+        "reasoning_effort": "none"
+      },
+      "reasoning_effort": "none",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Write a status update for a colleague in at most 25 words. Facts: deployment paused, 3 of 80 tests failed, cause unknown, next update at 16:00. No guesses."
+        }
+      ]
+    }
+  },
+  {
+    "id": "reason",
+    "request": {
+      "temperature": 0,
+      "seed": 42,
+      "max_tokens": 144,
+      "cache_prompt": false,
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "chat_template_kwargs": {
+        "enable_thinking": false,
+        "think": false,
+        "effort": "none",
+        "reasoning_effort": "none"
+      },
+      "reasoning_effort": "none",
+      "messages": [
+        {
+          "role": "user",
+          "content": "I have three eggs and a cake recipe for six eggs that serves twelve. How many people can I serve? Give the answer first, then one sentence explaining why."
+        }
+      ]
+    }
+  },
+  {
+    "id": "facts",
+    "request": {
+      "temperature": 0,
+      "seed": 42,
+      "max_tokens": 144,
+      "cache_prompt": false,
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "chat_template_kwargs": {
+        "enable_thinking": false,
+        "think": false,
+        "effort": "none",
+        "reasoning_effort": "none"
+      },
+      "reasoning_effort": "none",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Summarise the following in two short sentences, preserving the decisions and outstanding questions. The museum visit is now on Saturday at 10:15. Meet outside the north entrance. The coach leaves Cambridge at 08:45. David suggested lunch by the river but the restaurant has not been chosen. No money is due today."
+        }
+      ]
+    }
+  },
+  {
+    "id": "recipe",
+    "request": {
+      "temperature": 0,
+      "seed": 42,
+      "max_tokens": 144,
+      "cache_prompt": false,
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "chat_template_kwargs": {
+        "enable_thinking": false,
+        "think": false,
+        "effort": "none",
+        "reasoning_effort": "none"
+      },
+      "reasoning_effort": "none",
+      "messages": [
+        {
+          "role": "user",
+          "content": "I have leftover cooked rice in the fridge, two eggs and frozen peas. How can I turn that into a quick dinner for one? Three short steps, please."
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,69 @@
+ALL 40 LAYERS FROM THE ORIGINAL WEIGHTS, from npu/whole.py, convert.py and join.py
+23 December 2026, on the PC and on the OPPO Find X9 Pro.
+
+ON THE PHONE, FIRST VERSION. speed.txt has the faster one from the same evening, with four tokens a pass and a drafter.
+All 40 layers with the real weights, from npu/chat.cpp. Two tokens a pass at most. The second is a guess from the text so
+far, which was right in 2 to 4% of the passes. Times are means over the reply, in ms a pass. The questions differ, so the
+rows do not compare like with like. The phone was not charging, at 34 to 36%.
+experts held a layer          60        100       120
+question                      sky       Python    tides
+words written                 60        100       330
+tokens/s                      5.81      6.20      8.89
+a pass                        174.9     166.2     117.1
+  the 41 networks             90.0      89.7      81.1
+  choosing experts            70.4      62.9      24.1
+    of which reading missing  45.9      38.5      10.0
+  missing experts             28.6      24.2      5.1
+  keeping states              10.2      9.5       7.8
+  looking up words            4.0       3.7       3.7
+memory left                   2.1 GiB   1.5 GiB   1.4 GiB
+Loading takes 11 to 16 s once the networks' second copies are on flash.
+
+IS IT RIGHT?
+Words of a reply that are the first choice of exact arithmetic with the same weights, given the same text before them:
+                                              sky, 60 words    tides, 330 words
+the phone                                          56               297 (90%)
+the phone, reading its reply two at a time         -                298
+exact arithmetic with noise, first seed            55               289
+exact arithmetic with noise, second seed           59               298
+The noise is random, 0.35% of what each layer adds, about what the NPU's own error is. So the phone is as close as its
+arithmetic allows. The phone writing and the phone reading differ in 25 of 330 words, only because of rounding.
+
+Residual in the middle of a layer against exact arithmetic, median over the 78 tokens of the sky question and its reply:
+layer                   3      7      11     15     19     23     27     31     35     39
+phone                 0.002  0.003  0.007  0.020  0.040  0.079  0.091  0.098  0.105  0.131
+noise, first seed     0.004  0.004  0.007  0.013  0.033  0.082  0.097  0.102  0.105  0.133
+noise, second seed    0.003  0.003  0.003  0.003  0.008  0.021  0.034  0.040  0.052  0.072
+The error does not grow along the text. A layer that starts from exact values is off by 0.2 to 1.2% of what it adds, in the
+median. Single tokens are off by up to 38%, probably where the sixth and seventh expert are nearly equal.
+
+BEFORE THE FIXES
+The first run wrote "The sky is blue because of a phenomenon", with 2 of 8 words wrong and the residual off by 6% after layer
+0 and by up to 42% later. The causes are in npu/README.md. The regression of one layer, compact.py choose step:12,3, still
+passes with them fixed: 16 choices, worst error 0.00043, about 0.1 ms slower.
+
+CHECKS OF THE REFERENCE
+DeltaNet layer 20 over two texts at once, against layer.py one token at a time       error 4e-7
+attention layer 19, against attention.py                                             error 2e-6
+the n-gram part of layer 1, against the CPU engine for 40 tokens                     cosine 0.998, size 0.994
+The engine holds that part at 2 bits, which explains the difference. It was the only part written from reading alone.
+
+HOW WELL THE WEIGHTS PREDICT TEXT
+Texts are prompts with replies of the CPU engine's 2-bit model. Six experts a token. Five texts gave the mean inputs for
+the biases, so only the other four are a test. `same` is how often both sets of weights prefer the same next word. Ours
+include the phone's word table.
+                         tokens   loss, ours   loss, original   same     divergence
+test, four texts            816        0.629            0.665    82.1%        0.306
+calibration, five texts     822        0.903            0.908    79.8%        0.420
+The engine wrote the replies, so they do not show which of its weights and ours are better.
+
+SIZES
+large matrices                 2.99 bits a weight, 2.94 for the final mix and the 248,320 output words
+experts                        2.2 bits, 0.827 to 0.834 MiB each, 10,240 in 8.44 GiB
+networks                       41 of them. 28 to 31 MB each, 19 for the first, 39 with the n-gram part, 209 for the last
+word table                     INT8, 0.47 GiB, and finer rows for 46,256 of 248,320 words, 0.09 GiB
+all files for the phone        10.37 GiB, without the table of n-grams, 5.1 GiB, which is on the phone already
+
+NOT IN THE EARLIER ESTIMATE OF SPEED
+the n-gram part: 32 reads of 136 bytes from flash for two tokens, and about ten operations in network 1
+one more network launch a pass: the front of the first layer is on its own

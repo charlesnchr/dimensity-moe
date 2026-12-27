@@ -1,0 +1,20 @@
+{
+  "request": {
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "min_p": 0.05,
+    "repeat_penalty": 1.05,
+    "seed": 19,
+    "max_tokens": 256,
+    "stream": true,
+    "stream_options": {"include_usage": true},
+    "reasoning_effort": "none",
+    "chat_template_kwargs": {"enable_thinking": false, "think": false, "reasoning_effort": "none", "effort": "none"}
+  },
+  "turns": [
+    {"id": "diagnosis", "content": "Help me debug this Python function. Two unrelated callers each invoke it once. The first gets ['a'] and the second gets ['a', 'b']. Why? Give a minimal fix that keeps the option to pass in an existing list. Explain in under 90 words.\n\ndef collect(value, items=[]):\n    items.append(value)\n    return items"},
+    {"id": "test", "content": "Give me a tiny regression test using plain assert statements and the same function name. Cover independent default calls, passing an empty list and passing a list with a pre-existing item. Check object identity too. Return only Python code."},
+    {"id": "revision", "content": "Our reviewer now wants collect to return a new list every time, leaving the caller's original list untouched. Give the revised function, then two short assertions that distinguish it from the previous version."},
+    {"id": "review", "content": "Write a short pull request description for the final version. Explain what went wrong originally, what changed, and which callers might need to adapt. No more than 80 words. Don't claim that tests have been run."}
+  ]
+}

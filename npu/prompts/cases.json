@@ -1,0 +1,12 @@
+{
+ "development": {
+  "rain": "Explain to a child why raindrops on a car window move up when we are driving fast.",
+  "python": "In Python, explain how to merge a list of overlapping intervals. Give a complete function and an example, then analyse the complexity.",
+  "tea": "Tell me how the flavour and caffeine content change when brewing a mug of tea for longer. Explain the chemistry in simple language."
+ },
+ "held_out": {
+  "repairs": "A bicycle chain slips only when I pedal hard going uphill. Walk me through a systematic check of the chain, cassette and derailleur, starting with the simplest test.",
+  "database": "Write a PostgreSQL query to list each customer's three most recent purchases in a table named purchases(customer_id, purchase_id, created_at, price). Include a deterministic tie breaker and explain how the query works.",
+  "chinese": "用通俗的中文解释为什么月球总是以同一面朝向地球。请用一个简单的家庭实验演示自转和公转之间的关系。"
+ }
+}

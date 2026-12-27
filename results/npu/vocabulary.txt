@@ -1,0 +1,6 @@
+head16 
+  [SHARED=2 FLUSH=3 ONCE=2 FLIP=1] OK in=32768 out=1048576 setup=78400us best=475us median=753us mean=818us first_bind=2705us rebind=0us n=200
+    worst block error 0.00021
+head48 
+  [SHARED=2 FLUSH=3 ONCE=2 FLIP=1] OK in=32768 out=3145728 setup=67898us best=839us median=1039us mean=1113us first_bind=46240us rebind=0us n=200
+    worst block error 0.00021
