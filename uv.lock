@@ -87,7 +87,7 @@ wheels = [
 ]
 
 [[package]]
-name = "mediatek-npu-engine"
+name = "dimensity-moe"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

@@ -1,5 +1,5 @@
 [project]
-name = "mediatek-npu-engine"
+name = "dimensity-moe"
 version = "0.1.0"
 description = "Inference engine for a 35B mixture-of-experts model on the MediaTek Dimensity 9500 NPU, with its own assembler and weight encoder"
 license = "MIT AND AGPL-3.0-only"

@@ -1,12 +1,14 @@
-# Programming MediaTek's undocumented NPU to run a 35B model on a phone
+# Dimensity MoE
+
+### Programming MediaTek's undocumented NPU to run a 35B model on a phone
 
 This is an inference engine for Qwen4 35B A3B, a mixture-of-experts model, on the NPU of the Dimensity 9500 (MT6993). It runs on an unmodified OPPO Find X9 Pro, without root and without a network connection.
 
 I found no public documentation of the chip's instruction set or of its compressed weights, and MediaTek's API can only choose experts at run time by copying them. So the engine writes the chip's machine code, weights and command lists itself.
 
-![A phone answers a Python task with Qwen4 35B A3B at 66 tokens a second. 172 tokens take 2.6 seconds.](docs/images/demo.webp)
+![A phone answers three Python tasks with Qwen4 35B A3B at 66 tokens a second. 478 tokens take 7.5 seconds. Beside it a map of all 10,240 experts shows which ones each step uses.](docs/images/demo.webp)
 
-<sub>66 is the median of five HumanEval prompts. The app in the picture runs in an emulator and replays one of those runs from the phone: the same words, the same wait before the first one and the same average pace. The app is a separate project.</sub>
+<sub>66 is the median of five HumanEval prompts. The app runs in an emulator here and replays three of those runs from the phone: the same words, the same waits and the same average pace. The lower map has a row for each layer and a dot for each expert, and the bright ones are in use. The choices are real, worked out on a PC with the phone's weights. The app is a separate project.</sub>
 
 [Results](#results) · [How it works](#how-it-works) · [Try it](#try-it) · [Source files](npu/README.md) · [Lab notes](docs/notes.md)
 
