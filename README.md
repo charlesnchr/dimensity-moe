@@ -18,7 +18,7 @@ I found no public documentation of the chip's instruction set or of its compress
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/speed-dark.svg">
-  <img src="docs/images/speed-light.svg" alt="Tokens a second. Python tasks 66, sums 53, open questions 33. For Python tasks 37 with 128 experts of each layer in memory, 58 with 165 to 188 and 66 with 196 to 200. MobiInfer on a Snapdragon reaches 41.9 with 128.">
+  <img width="100%" src="docs/images/speed-light.svg" alt="Tokens a second. Python tasks 66, sums 53, open questions 33. For Python tasks 37 with 128 experts of each layer in memory, 58 with 165 to 188 and 66 with 196 to 200. MobiInfer on a Snapdragon reaches 41.9 with 128.">
 </picture>
 
 Memory decides most of this. The more of a layer's 256 experts are in memory, the less the NPU waits for flash. Speculative decoding helps most on code, which is easy to guess, and least on open questions.
