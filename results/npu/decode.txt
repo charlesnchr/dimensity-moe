@@ -265,9 +265,9 @@ second form, fitted for six and for eight                                       
 third form                                                                      0.417      0.584
 all three together, before and with the new first form                          0.335, 0.326   0.469, 0.462
 The whole model with the new first form: divergence 0.258 and not 0.269 on the 816 words, 0.1229 and not 0.1287 on 3,188 others.
+The 95% range of the second difference is -0.0117 to +0.0012.
 The weights in use since 26 December, the 48 most used experts of a layer in the new first form and the others in the second, on
 28 December: divergence 0.243, same first choice 81.1%, loss 0.635 against 0.630 on the 816 words.
-The 95% range of the second difference is -0.0117 to +0.0012.
 New row scales by least squares on 20 replies: 0.5% less error on 10 others. Not worth it.
 50 problems of GSM8K's test set: 45 right with the new first form, 45 with the old one, and 45 with the new one and six experts a
 token. 58.1, 60.5 and 63.3 tokens/s for all together. So these sums do not show a difference, neither for the form nor for six or eight.
