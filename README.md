@@ -1,47 +1,67 @@
-# Running a 35B MoE model on an undocumented MediaTek NPU
+# Programming MediaTek's undocumented NPU to run a 35B model on a phone
 
-Qwen4 35B A3B runs on the NPU of an OPPO Find X9 Pro (Dimensity 9500, MT6993), without root and without a network connection. I found no public documentation of the chip's instruction set or of its compressed weights, and MediaTek's API can only choose experts at run time by copying them. So the programs here write the chip's machine code, weights and command lists directly.
+This is an inference engine for Qwen4 35B A3B, a mixture-of-experts model, on the NPU of the Dimensity 9500 (MT6993). It runs on an unmodified OPPO Find X9 Pro, without root and without a network connection.
 
-![Five blockers and what replaced them. Undocumented instruction set: a custom assembler for the matrix unit. MediaTek's API stops at INT4 weights: 2-bit weights via the hardware Huffman decoder. Runtime expert selection needs a copy: zero-copy expert switching. One fixed program per loaded network: programs hot-swapped in 0.03 ms. DeltaNet updates its state every token: prompts processed in 128-token blocks. 66 tokens/s on HumanEval prompts, on a stock phone without root.](docs/breakthroughs.png)
+I found no public documentation of the chip's instruction set or of its compressed weights, and MediaTek's API can only choose experts at run time by copying them. So the engine writes the chip's machine code, weights and command lists itself.
 
-## Speed
+![A phone answers a Python task with Qwen4 35B A3B at 66 tokens a second. 172 tokens take 2.6 seconds.](docs/images/demo.webp)
+
+<sub>66 is the median of five HumanEval prompts. The app in the picture runs in an emulator and replays one of those runs from the phone: the same words, the same wait before the first one and the same average pace. The app is a separate project.</sub>
+
+[Results](#results) · [How it works](#how-it-works) · [Try it](#try-it) · [Source files](npu/README.md) · [Lab notes](docs/notes.md)
+
+## What stood in the way
+
+![Five limits and what replaced them. Undocumented instruction set: a custom assembler for the matrix unit. MediaTek's API stops at INT4 weights: 2-bit weights via the hardware Huffman decoder. Runtime expert selection needs a copy: zero-copy expert switching. One fixed program per loaded network: programs hot-swapped in 0.03 ms. DeltaNet updates its state every token: prompts processed in 128-token blocks.](docs/images/breakthroughs.svg)
+
+## Results
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/speed-dark.svg">
+  <img src="docs/images/speed-light.svg" alt="Tokens a second. Python tasks 66, sums 53, open questions 33. For Python tasks 37 with 128 experts of each layer in memory, 58 with 165 to 188 and 66 with 196 to 200. MobiInfer on a Snapdragon reaches 41.9 with 128.">
+</picture>
+
+Memory decides most of this. The more of a layer's 256 experts are in memory, the less the NPU waits for flash. Speculative decoding helps most on code, which is easy to guess, and least on open questions.
 
 | | Tokens a second | |
 |---|---:|---|
-| Short Python tasks, HumanEval | 66 | five prompts, median of three rounds, with 196 to 200 of the 256 experts of each layer in memory |
+| Short Python tasks, HumanEval | 66 | five prompts, median of three rounds, 7 to 8 GB of the phone's 16 free at the start |
 | Sums, GSM8K | 53 | the same |
 | Open questions, MT-Bench | 33 | the same |
 | Reading a prompt of 260 tokens | 240 to 290 | up to 372 at best, and less when Android slows the cores down |
-| With 4.3 GB of memory free | 23 to 24 | writing code and prose, with 80 of the 256 experts of each layer in memory |
+| With 4.3 GB of memory free | 23 to 24 | writing code and prose, with 80 experts of each layer in memory |
 | Chats beyond 2,048 tokens | 16 to 20 | with 80 or 96 experts of each layer in memory |
 
-Memory decides most of this. The first three rows had 7 to 8 GB of the phone's 16 free at the start. Speculative decoding helps most on code, which is easy to guess, and least on open questions.
+**Against a Snapdragon.** [MobiInfer](https://github.com/IPADS-SAI/Mobiinfer-Android) runs the same model on the Snapdragon 8 Elite Gen 5. On the same five HumanEval prompts and with the same 128 experts in memory, this engine writes 37 tokens a second and MobiInfer 41.9. On the Chinese version of the prompts it is 36 against 45.6. MobiInfer gives no figure for these prompts with more experts. With 192 it lists up to 76.7 in interactive use.
 
-### Against a Snapdragon
-
-[MobiInfer](https://github.com/IPADS-SAI/Mobiinfer-Android) runs the same model on the Snapdragon 8 Elite Gen 5. These are the same five HumanEval prompts from its benchmark, in tokens a second:
-
-| Experts of each layer in memory | This engine, Dimensity 9500 | MobiInfer, 8 Elite Gen 5 |
-|---:|---:|---:|
-| 128 | 37 | 41.9 |
-| 165 to 188 | 58 | |
-| 196 to 200 | 66 | |
-
-With the same number of experts in memory this engine is about 11% slower on these prompts, and 20% slower on their Chinese version (36 against 45.6). MobiInfer gives no figure for these prompts with more experts. With 192 it lists up to 76.7 in interactive use.
-
-### Quality
-
-With about 2 bits a weight the model predicts text about as well as the original: a loss of 0.635 against 0.630 on 816 words, and the same first choice 81% of the time. It solved 38 of 47 HumanEval problems.
+**Quality.** With about 2 bits a weight the model predicts text about as well as the original: a loss of 0.635 against 0.630 on 816 words, and the same first choice 81% of the time. It solved 38 of 47 HumanEval problems.
 
 ## How it works
 
-* **Weights below 4 bits.** The matrix unit has a hardware decoder for Huffman codes. [`huffman.py`](npu/huffman.py) writes its format, byte for byte as MediaTek's compiler does. The 48 most used experts of a layer take 2.13 bits a weight and the others 1.82, or 2.2 and 1.9 with all overhead. [More](docs/notes.md#weights-below-4-bits)
-* **Experts chosen without a copy.** The chip's command list is mapped in our own process. Choosing an expert means writing nine addresses per matrix into it before a run. That is twice as fast as Neuron's `GATHER`. [A real program, before and after](results/npu/program.txt). [More](docs/notes.md#choosing-experts-at-run-time)
-* **One network runs the programs of others.** A program compiled for another number of tokens or experts is written into the lists of a network that is already loaded. It takes 0.03 ms, and 0.47 GB of duplicates are never loaded. [More](docs/notes.md#one-loaded-network-runs-the-programs-of-others)
-* **Experts read ahead.** While the NPU runs one layer, the CPU guesses which experts the next one will want and reads them from flash. [Measurements](results/npu/ahead.txt)
-* **Prompts in lots of 128 tokens.** DeltaNet's state changes with every token. The NPU computes what the tokens read from the old state, and the CPU's matrix unit works out what they change for each other. [More](docs/notes.md#reading-a-prompt)
-* **Guesses checked together.** The drafter DFlash2 proposes up to seven tokens, and one pass checks them all.
-* **Our own code on the vector unit.** Stock clang plus hand-encoded vector instructions. It works, but the engine does not use it, because writing addresses turned out faster. [More](docs/notes.md#our-own-code-on-the-vector-unit)
+### Experts chosen without a copy
+
+![Expert 71 is replaced by expert 195. In the load command of the NPU nine address words change, and nothing else.](docs/images/choosing.svg)
+
+The NPU's command list is mapped in our own process. Choosing an expert means writing nine addresses per matrix into it before a run: where its eight streams of weights begin, and where the last one ends. That is twice as fast as Neuron's `GATHER`, which copies. The picture shows [a real program, before and after](results/npu/program.txt). [More](docs/notes.md#choosing-experts-at-run-time)
+
+### Weights below 4 bits
+
+The matrix unit has a hardware decoder for Huffman codes. [`huffman.py`](npu/huffman.py) writes its format, byte for byte as MediaTek's compiler does. The 48 most used experts of a layer take 2.13 bits a weight and the others 1.82, or 2.2 and 1.9 with all overhead. [More](docs/notes.md#weights-below-4-bits)
+
+### One network runs the programs of others
+
+A program compiled for another number of tokens or experts is written into the lists of a network that is already loaded. It takes 0.03 ms, and 0.47 GB of duplicates are never loaded. [More](docs/notes.md#one-loaded-network-runs-the-programs-of-others)
+
+### Prompts in blocks of 128 tokens
+
+DeltaNet's state changes with every token. The NPU computes what the tokens read from the old state, and the CPU's matrix unit works out what they change for each other. [More](docs/notes.md#reading-a-prompt)
+
+### Less waiting
+
+* While the NPU runs one layer, the CPU guesses which experts the next one will want and reads them from flash. [Measurements](results/npu/ahead.txt)
+* The drafter DFlash2 proposes up to seven tokens, and one pass checks them all.
+
+There is also [our own code on the vector unit](docs/notes.md#our-own-code-on-the-vector-unit), built with stock clang and hand-encoded vector instructions. The engine does not use it, because writing addresses turned out faster.
 
 ## Try it
 
@@ -82,7 +102,18 @@ This part is not a one-command install. The scripts are the ones I used, over se
 
 ## How this was found
 
-By compiling small models with the public SDK and comparing the files, changing bits and running the result, and reading headers, symbol names and log messages. Claude Opus 5.6 did most of the hard unlocks, with me steering. Nothing in this repository was found by decompiling or disassembling MediaTek's software, and none of that software is included. [The notes](docs/notes.md) have the formats, the measurements and the mistakes.
+By compiling small models with the public SDK and comparing the files, changing bits and running the result, and reading headers, symbol names and log messages. Claude Opus 5.6 worked out most of the hard parts, with me steering. [The notes](docs/notes.md) have the formats, the measurements and the mistakes.
+
+## MediaTek's software and licence
+
+This is an independent research project. MediaTek has not endorsed it and is not connected with it.
+
+* None of MediaTek's libraries, headers or tools are in this repository. `uv sync` downloads their SDK from its public package, under MediaTek's own licence. Read it before you use the SDK. The MIT licence here covers only the code in this repository.
+* It is for MediaTek chips only. The programs run on a phone with a Dimensity 9500, through the MediaTek libraries already on it.
+* The phone stays as it is. It needs no root and no unlocked bootloader, and nothing changes the system's files.
+* Do not share what you build without checking. Built vector programs contain MediaTek's start-up code. Compiled networks come from MediaTek's compiler, so its licence may apply to them.
+
+If you work for MediaTek and something here concerns you, please open an issue or write to me. I will answer quickly.
 
 ## Related work
 

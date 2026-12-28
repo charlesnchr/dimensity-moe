@@ -91,7 +91,7 @@ struct Keeper {
         std::string from_app, from_in, waiting, asked;
         double told = 0;
         std::string rest, room; // The app said this and the engine does not know it yet, and what it said last about memory.
-        const auto hail = [&] { return greeted ? "" : "PENKNIFE1 " + secret + "\n" + room; }; // What a new engine has to hear first.
+        const auto hail = [&] { return greeted ? "" : "ENGINE1 " + secret + "\n" + room; }; // What a new engine has to hear first.
         std::string part(1 << 16, 0);
         const auto lines = [](std::string &rest, const auto &each) {
             size_t from = 0;
@@ -114,7 +114,7 @@ struct Keeper {
                 from_app.append(part, 0, n);
                 lines(from_app, [&](const std::string &line) {
                     if (!known) {
-                        known = line == "PENKNIFE1 " + secret || (secret.empty() && line.rfind("PENKNIFE1", 0) == 0);
+                        known = line == "ENGINE1 " + secret || (secret.empty() && line.rfind("ENGINE1", 0) == 0);
                         here = here && known && send(app, "HELLO " + hello + "\n");
                     } else if (line == "STOP") {
                         if (!waiting.empty())

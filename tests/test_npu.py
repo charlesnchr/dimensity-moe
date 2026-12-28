@@ -1340,7 +1340,7 @@ class ServeTest(unittest.TestCase):
                     time.sleep(0.05)
             f = one.makefile("rw", newline="\n")
             self.addCleanup(one.close), self.addCleanup(f.close)
-            f.write(f"PENKNIFE1 {secret}\n"), f.flush()
+            f.write(f"ENGINE1 {secret}\n"), f.flush()
             return f, f.readline()
 
         def ask(f, line, act=None):
@@ -1419,7 +1419,7 @@ class ServeTest(unittest.TestCase):
                         time.sleep(0.05)
                 one.f = one.line.makefile("rw", newline="\n")
                 self.addCleanup(one.line.close), self.addCleanup(one.f.close)
-                one.say("PENKNIFE1 secret")
+                one.say("ENGINE1 secret")
                 self.assertTrue(one.f.readline().startswith("HELLO"))
 
             def say(one, line):
@@ -1562,7 +1562,7 @@ class ServeTest(unittest.TestCase):
             f = one.makefile("rw", newline="\n")
             self.sockets.append(one)
             self.addCleanup(one.close), self.addCleanup(f.close)
-            f.write(f"PENKNIFE1 {secret}\n"), f.flush()
+            f.write(f"ENGINE1 {secret}\n"), f.flush()
             return f, f.readline()
 
         def ask(f, line, stop=False):

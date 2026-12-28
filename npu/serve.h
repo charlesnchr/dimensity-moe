@@ -1,6 +1,6 @@
 // The engine as a program that stays, for an app on the same phone. It listens on 127.0.0.1 and speaks lines of text:
 //
-//   > PENKNIFE1 secret                    < HELLO {"model": ..., "context": ...}
+//   > ENGINE1 secret                      < HELLO {"model": ..., "context": ...}
 //   > GEN most shared id id id ...     < READ done total | WORDS id id ... | DONE stop|length|loop|stopped {...} | FAIL why
 //     How the words are drawn may stand before the numbers: t=1 p=0.95 k=20, see taste.h. Otherwise always the best one is taken.
 //   > STOP
@@ -358,7 +358,7 @@ template <class Machine> struct Serve {
             for (size_t cut; (cut = rest.find('\n')) != rest.npos; rest.erase(0, cut + 1)) {
                 const std::string line = rest.substr(0, cut);
                 if (!known) {
-                    if (line != "PENKNIFE1 " + secret && !(secret.empty() && line.rfind("PENKNIFE1", 0) == 0)) {
+                    if (line != "ENGINE1 " + secret && !(secret.empty() && line.rfind("ENGINE1", 0) == 0)) {
                         ::close(line_in);
                         return;
                     }

@@ -4,7 +4,7 @@ This is the lab notebook behind the [README](../README.md): formats, methods, me
 
 These tools build, edit and run machine code for the MDLA 6.1 matrix unit in the MT6993. They use MediaTek's public Neuron API on an unmodified phone. The driver accepts edited programs through `NeuronModel_restoreFromCompiledNetwork` without a signature check.
 
-The findings come from compiling small models with the host SDK, comparing its output files, running edited copies, and reading headers, symbol names, plain text and log messages. The vector instructions come from giving a MediaTek library on the phone words that we made up, which it prints as text. Nothing in this repository was found by decompiling or disassembling MediaTek's software.
+The findings come from compiling small models with the host SDK, comparing its output files, running edited copies, and reading headers, symbol names, plain text and log messages. The vector instructions come from giving a MediaTek library on the phone words that we made up, which it prints as text.
 
 ## Run
 
@@ -420,31 +420,7 @@ Commands in a batch need unique names. Avoid `clBatchCopyBufferRectMTK`, which r
 
 ## Files
 
-* `neuron.py` drives the host compiler. `probe.py` extracts instruction streams and compares variants.
-* `dla.py` parses the compiled container. Print one with `python npu/dla.py FILE`.
-* `mdla.py` assembles dense layers from their shapes. `pack.py` writes INT4 weights in the hardware's tile order.
-* `rebind.py` repairs programs whose INT4 weights are inputs, including networks with several programs. MediaTek's compiler accepts them and returns wrong results.
-* `chain.py` and `chain.cpp` run many layers in one submission, with the NPU choosing the experts, and check every choice.
-* `huffman.py` writes and reads weights below 4 bits. `compact.py` runs a real layer with them and measures their quality. `host/` builds `layer.cpp` for this machine.
-* `layer.py` is the exact reference for a real layer. `layer.cpp` and `layer_trial.py` run it on the NPU and check it. `graph.h` holds helpers shared with `chain.cpp`.
-* `full.py` and `full.cpp` hold many layers at once. `session.h` loads a network, binds its buffers and chooses its experts.
-* `attention.py` is the reference, weights and trial of an attention layer.
-* `model.py` downloads the original model. `whole.py` runs all of it here, `convert.py` brings it below 4 bits and `join.py` makes the phone's files. `native.py` builds the slow loops in `host/*.c`.
-* `app.py` starts, stops and shows an engine of the adb shell, for tests. The app has its own.
-* `converse.py` sends the model to the phone, asks it something and checks the reply. `chat.cpp` is the program there, and `patch.cpp` applies small updates.
-* `draft.py` is the reference of the drafter, converts it and compares the phone's version with it.
-* `steps.py` makes the networks that write a reply, one for all layers of a kind, with the constants of every layer and a map of which words change from layer to layer. `take.cpp` takes a loaded network apart for it, and `steps.h` runs them.
-* `ahead.py` makes the forecast of which experts the next layer will want.
-* `spread.py` rounds the weights so that their errors cancel.
-* `prompt.py` makes the wide networks that read a prompt, with their constants and the list of where weights lie. `prompt.h` runs them, `matrix.h` holds the CPU's part of DeltaNet, and `solve.cpp` checks that on the phone.
-* `profile.py` times a network cut off after every few operations. `choose.py` races versions of a network that share their weights. `race.cpp` is the program for both, `launch.cpp` splits the time of a launch and `fetch.cpp` that of bringing in an expert.
-* `capture.py` records expert choices and layer inputs with the host engine. `misses.py` replays them. `budget.py` works out the time per pass.
-* `flash.cpp` times reading experts from the phone's flash.
-* `run.cpp` and `phone.py` run programs on the phone.
-* `gather.cpp` compiles a run-time selection on the phone and times it on the vector unit.
-* `probe_vector.cpp` lists which operations each unit accepts and runs some on the vector unit. It does not check their outputs.
-* `kernel.c` holds our vector-unit code, `mvpu.h` its vector instructions, and `kernel.py` turns it into files the phone can load.
-* `selection.py` and `selection.cpp` compare the ways to choose experts and check every result.
+See [npu/README.md](../npu/README.md).
 
 ## Instruction format
 
