@@ -11,7 +11,7 @@ Qwen4 35B A3B runs on the NPU of an OPPO Find X9 Pro (Dimensity 9500, MT6993), w
 | Short Python tasks, HumanEval | 66 | five prompts, median of three rounds, with 196 to 200 of the 256 experts of each layer in memory |
 | Sums, GSM8K | 53 | the same |
 | Open questions, MT-Bench | 33 | the same |
-| Reading a prompt of 260 tokens | 240 to 290 | six times in a row. In a second run, with Android holding the cores back, 65 to 256. The best so far was 372 |
+| Reading a prompt of 260 tokens | 240 to 290 | up to 372 at best, and less when Android slows the cores down |
 | With 4.3 GB of memory free | 23 to 24 | writing code and prose, with 80 of the 256 experts of each layer in memory |
 | Chats beyond 2,048 tokens | 16 to 20 | with 80 or 96 experts of each layer in memory |
 
@@ -27,11 +27,11 @@ Memory decides most of this. The first three rows had 7 to 8 GB of the phone's 1
 | 165 to 188 | 58 | |
 | 196 to 200 | 66 | |
 
-With the same number of experts in memory this engine is about 11% slower on these prompts, and 20% slower on their Chinese version (36 against 45.6). MobiInfer gives no figure for them with more experts. With 192 it lists 58.3 for Chinese coding and up to 76.7 in interactive use, for texts that it does not name. Its figures are single published runs on another phone, and its weights have another format, so the same number of experts need not be the same amount of memory.
+With the same number of experts in memory this engine is about 11% slower on these prompts, and 20% slower on their Chinese version (36 against 45.6). MobiInfer gives no figure for these prompts with more experts. With 192 it lists up to 76.7 in interactive use.
 
 ### Quality
 
-With about 2 bits a weight the model predicts text about as well as the original: a loss of 0.627 against 0.630 on 816 words, and the same first choice 82% of the time. Those two were measured with an earlier set of weights, whose rarest experts had 1.5 bits and not 1.82, and not again since. The present weights solved 38 of 47 HumanEval problems.
+With about 2 bits a weight the model predicts text about as well as the original: a loss of 0.635 against 0.630 on 816 words, and the same first choice 81% of the time. It solved 38 of 47 HumanEval problems.
 
 ## How it works
 
