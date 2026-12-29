@@ -233,6 +233,31 @@ class LongerCommands(unittest.TestCase):
             rebind(self.spoil(43), self.constant)
 
 
+class Sending(unittest.TestCase):
+    def test_only_empty_pages_are_left_out(self):
+        rng, page = np.random.default_rng(4), converse.PAGE
+        for _ in range(50):
+            data = np.zeros(int(rng.integers(1, 300)) * page, np.uint8)
+            for _ in range(int(rng.integers(0, 5))):
+                at = int(rng.integers(0, len(data) // page)) * page
+                part = data[at : at + int(rng.integers(1, 90)) * page]
+                part[:] = rng.integers(0, 256, len(part))
+            data = data[: len(data) - int(rng.integers(0, page))]
+            there, end = np.zeros_like(data), 0
+            for first, last in converse.filled(data.tobytes()):
+                self.assertEqual(first % page, 0)
+                self.assertGreater(first, end - 1)
+                there[first:last], end = data[first:last], last
+            np.testing.assert_array_equal(there, data)
+        self.assertEqual(converse.filled(bytes(3 * page)), [])
+        self.assertEqual(converse.filled(bytes(99 * page) + b"x"), [(99 * page, 99 * page + 1)])
+
+    def test_a_cable_needs_no_wifi(self):
+        for serial, cable in (("3B1F0A", True), ("192.0.2.7:5555", False), ("adb-3B1F0A._adb-tls-connect._tcp", False), ("unknown", False)):
+            with mock.patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, serial + "\n", "")):
+                self.assertEqual(converse.by_cable(), cable, serial)
+
+
 class Chain(unittest.TestCase):
     """Feed chain.check results made from exact arithmetic, then spoil them."""
 
