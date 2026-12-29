@@ -6,9 +6,11 @@ This is an inference engine for Qwen4 35B A3B, a mixture-of-experts model, on th
 
 I found no public documentation of the chip's instruction set or of its compressed weights, and MediaTek's API can only choose experts at run time by copying them. So the engine writes the chip's machine code, weights and command lists itself.
 
+**To try it on a phone**, install [Palmwright](https://github.com/charlesnchr/palmwright), an Android app with a coding agent. It has this engine inside and fetches the model by itself.
+
 ![A phone answers a Python question with Qwen4 35B A3B: 202 tokens in 3.0 seconds. Beside it a square fills for every token, and lines run from the newest token to the 8 of 256 experts it chooses. The median speed is 66 tokens a second.](docs/images/demo.svg)
 
-<sub>66 is the median of five HumanEval prompts. This is an animation of the app's own screens with one answer from the phone: 0.9 s to read the question, then 202 tokens in 3.0 s, evenly spread. The engine got the question alone, without an agent's system prompt. The lower board shows one of the 40 layers, with lines for one token in 16. The choices are real, worked out on a PC with the phone's weights, and experts that are often chosen together sit side by side. The app is a separate project.</sub>
+<sub>66 is the median of five HumanEval prompts. This is an animation of the app's own screens with one answer from the phone: 0.9 s to read the question, then 202 tokens in 3.0 s, evenly spread. The engine got the question alone, without an agent's system prompt. The lower board shows one of the 40 layers, with lines for one token in 16. The choices are real, worked out on a PC with the phone's weights, and experts that are often chosen together sit side by side. The app is [Palmwright](https://github.com/charlesnchr/palmwright).</sub>
 
 [Results](#results) · [How it works](#how-it-works) · [Try it](#try-it) · [Source files](npu/README.md) · [Lab notes](docs/notes.md)
 
@@ -67,6 +69,12 @@ There is also [custom code for the vector unit](docs/notes.md#our-own-code-on-th
 
 ## Try it
 
+### With the app
+
+[Palmwright](https://github.com/charlesnchr/palmwright#get-it) runs the engine as a part of itself, without a computer, adb or root. It needs a phone with the MT6993 and downloads 20 GB. The app is a project of its own and also runs smaller models on other phones.
+
+### From a computer
+
 You need Linux on x86-64, [uv](https://docs.astral.sh/uv/), the Android NDK (r30 here), `adb`, and a phone with the MT6993. I have tested one phone, a CPH2791 with Android 17. Other chips will not work without changes.
 
 ```sh
@@ -85,7 +93,7 @@ Then some small programs on the phone. Each takes seconds and removes its files 
 .venv/bin/python npu/selection.py lanes address gather   # vector code, choosing 12 of 48
 ```
 
-### The whole model
+#### The whole model
 
 The finished files are on Hugging Face: [charlesnchr/Qwen4-35B-A3B-Dimensity-9500](https://huggingface.co/charlesnchr/Qwen4-35B-A3B-Dimensity-9500). They take 27 GB on the PC and 20 GB on the phone. The difference is empty space, which `send` leaves out.
 
@@ -98,9 +106,9 @@ The finished files are on Hugging Face: [charlesnchr/Qwen4-35B-A3B-Dimensity-950
 
 In `ask`, 256 is the most experts of a layer to keep in memory and 200 the length of the reply in tokens.
 
-`npu/app.py start` runs the same engine as a server for other programs on the phone.
+`npu/app.py start` runs the same engine as a server for other programs on the phone. [Palmwright's notes](https://github.com/charlesnchr/palmwright/blob/main/docs/engine.md#the-engines-protocol) describe its protocol.
 
-### From the original weights
+#### From the original weights
 
 This is how the finished files were made, not a one-command install. I ran the scripts over several days and have not run them again from an empty folder. Expect some hours, about 65 GB for the original weights and as much again for what is made from them.
 
