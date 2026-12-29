@@ -70,7 +70,8 @@ There is also [custom code for the vector unit](docs/notes.md#our-own-code-on-th
 You need Linux on x86-64, [uv](https://docs.astral.sh/uv/), the Android NDK (r30 here), `adb`, and a phone with the MT6993. I have tested one phone, a CPH2791 with Android 17. Other chips will not work without changes.
 
 ```sh
-uv sync                                          # also fetches MediaTek's compiler, under MediaTek's own licence
+git clone https://github.com/charlesnchr/dimensity-moe && cd dimensity-moe
+uv sync                                          # also fetches MediaTek's SDK, see below
 export NDK=/path/to/android-ndk-r30
 bash npu/build.sh
 .venv/bin/python -m unittest tests.test_npu      # on the PC, no phone needed
@@ -79,9 +80,9 @@ bash npu/build.sh
 Then some small programs on the phone. Each takes seconds and removes its files afterwards. If several devices are connected, set `ADB` to a script that calls `adb -s SERIAL "$@"`.
 
 ```sh
-.venv/bin/python npu/trial.py edit               # change a constant in the machine code and predict the result
-.venv/bin/python npu/trial.py experts            # original Qwen4 experts on the matrix unit, 6 MB each from Hugging Face
-.venv/bin/python npu/selection.py lanes address gather    # custom vector code, then two ways to choose 12 of 48 experts
+.venv/bin/python npu/trial.py edit               # change a constant in the machine code
+.venv/bin/python npu/trial.py experts            # original Qwen4 experts, 6 MB each
+.venv/bin/python npu/selection.py lanes address gather   # vector code, choosing 12 of 48
 ```
 
 ### The whole model
@@ -90,10 +91,12 @@ The finished files are on Hugging Face: [charlesnchr/Qwen4-35B-A3B-Dimensity-950
 
 ```sh
 .venv/bin/hf download charlesnchr/Qwen4-35B-A3B-Dimensity-9500 --local-dir build/npu/model
-.venv/bin/python npu/converse.py send            # over Wi-Fi. If it breaks off, run it again and it goes on
-.venv/bin/python npu/converse.py ask 256 200 "Why is the sky blue?"    # up to 256 experts a layer, 200 tokens
+.venv/bin/python npu/converse.py send            # if it breaks off, run it again
+.venv/bin/python npu/converse.py ask 256 200 "Why is the sky blue?"
 .venv/bin/python npu/converse.py clean           # removes everything from the phone
 ```
+
+In `ask`, 256 is the most experts of a layer to keep in memory and 200 the length of the reply in tokens.
 
 `npu/app.py start` runs the same engine as a server for other programs on the phone.
 
