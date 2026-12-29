@@ -6,9 +6,9 @@ This is an inference engine for Qwen4 35B A3B, a mixture-of-experts model, on th
 
 I found no public documentation of the chip's instruction set or of its compressed weights, and MediaTek's API can only choose experts at run time by copying them. So the engine writes the chip's machine code, weights and command lists itself.
 
-![A phone writes five Python functions with Qwen4 35B A3B at 66 tokens a second, 780 tokens in 12.2 seconds of writing. Beside it a square fills for every token, and a board of 256 experts lights up where the model chooses them.](docs/images/demo.svg)
+![A phone writes five Python functions with Qwen4 35B A3B at 66 tokens a second, 780 tokens in 12.2 seconds of writing. Beside it a square fills for every token, and lines run from the newest token to the 8 of 256 experts it chooses.](docs/images/demo.svg)
 
-<sub>66 is the median of five HumanEval prompts. This is an animation of the app's own screens: the five answers of one round on the phone, each at its measured average speed, with the wait before each answer (0.7 to 1.0 s) cut. The lower board shows one of the 40 layers. Its choices are real, worked out on a PC with the phone's weights, and experts that are often chosen together sit side by side. The app is a separate project.</sub>
+<sub>66 is the median of five HumanEval prompts. This is an animation of the app's own screens: the five answers of one round on the phone, each at its measured average speed, with the wait before each answer (0.7 to 1.0 s) cut. The lower board shows one of the 40 layers, with lines for one token in 19. The choices are real, worked out on a PC with the phone's weights, and experts that are often chosen together sit side by side. The app is a separate project.</sub>
 
 [Results](#results) · [How it works](#how-it-works) · [Try it](#try-it) · [Source files](npu/README.md) · [Lab notes](docs/notes.md)
 
