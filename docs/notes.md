@@ -258,6 +258,8 @@ More than a quarter of a step is now weights arriving from memory, so fewer bits
 
 On the prompts of the Snapdragon project's own benchmark, with eight experts a token, on battery, the median of three rounds on 27 December is 66 tokens a second for HumanEval, 53 for sums and 33 for open questions, with 196 to 200 experts of each layer in memory. On 25 December it was 74, 51 and 38, with 236 to 246 experts, but only because the experts from rank 128 on had 1.5 bits. That form is off now, because replies went round in circles with it. The Snapdragon project's release notes of 24 December give 41.9 for HumanEval on the 8 Elite Gen 5, and 45.6 for the Chinese version, with 128 experts of each layer in memory. With the same number this engine writes 37 and 36. Their long summaries of 4,100 to 9,800 tokens do not fit here. Close idle apps with `am kill-all` first, which freed 2.1 GB.
 
+On 29 December the program from a fresh copy of this repository, with the files as Hugging Face delivers them, gave 61.0, 60.8 and 62.1 on the HumanEval prompts, with 198 to 200 experts. The phone was charging from 17%. Two more rounds at 36 to 38 degrees gave 52.4 and 61.7, and the program behind the 66, run before and after those two, 57.8 and 58.2. So the phone was slower that morning and not the program: the networks took 82 to 102 ms of a pass on most prompts, and 75 on the 27th.
+
 ```sh
 .venv/bin/python npu/spread.py run                    # needs build/npu/model/calib/texts.json, about 1.5 hours with four cores
 SPREAD=spread15 .venv/bin/python npu/spread.py experts          # the third form, 50 minutes

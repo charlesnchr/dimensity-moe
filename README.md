@@ -27,7 +27,7 @@ Memory decides most of this. The more of a layer's 256 experts are in memory, th
 
 | | Tokens a second | |
 |---|---:|---|
-| Short Python tasks, HumanEval | 66 | five prompts, median of three rounds, 7 to 8 GB of the phone's 16 free at the start |
+| Short Python tasks, HumanEval | 66 | five prompts, median of three rounds on battery, 7 to 8 GB of the phone's 16 free at the start. 61 while it charged at 18% |
 | Sums, GSM8K | 53 | the same |
 | Open questions, MT-Bench | 33 | the same |
 | Reading a prompt of 260 tokens | 240 to 290 | up to 372 at best, and less when Android slows the cores down |
