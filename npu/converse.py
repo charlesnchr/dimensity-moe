@@ -1,6 +1,6 @@
 """Ask the whole model on the phone something, and check its reply against whole.py.
 
-usage: uv run --no-project --with 'tokenizers<1' --with numpy python npu/converse.py send
+usage: .venv/bin/python npu/converse.py send
        ... npu/converse.py wait                        the same as soon as the phone is on Wi-Fi
        ... npu/converse.py update                      only what changed in files that are there already
        ... npu/converse.py ask PLACES NEW PROMPT...    replies from the phone, each to a text of its own
@@ -11,8 +11,8 @@ usage: uv run --no-project --with 'tokenizers<1' --with numpy python npu/convers
        ... npu/converse.py layers PLACES PROMPT        each layer's own error, when it starts from exact values
        ... npu/converse.py clean                       remove everything from the phone
 
-`send` puts the files of join.py, prompt.py, steps.py and grams.py on the phone, about 21 GB. It stops when the phone leaves Wi-Fi, unless `mobile`
-follows. PLACES is how many experts of each layer to hold at most. With 256 the program takes as many as the phone can spare.
+`send` puts the files of join.py, prompt.py, steps.py and grams.py on the phone, about 20 GB. Without a cable it stops when the phone leaves Wi-Fi,
+unless `mobile` follows. PLACES is how many experts of each layer to hold at most. With 256 the program takes as many as the phone can spare.
 """
 
 import ctypes
@@ -37,6 +37,7 @@ FOLDER = Path("build/npu/model")
 PHONE, HERE = FOLDER / "phone", f"{phone.REMOTE}/chat"
 GRAMS = "grams.records"  # From grams.py.
 FLOOR, PIECE, TOKENS = 700, 64 << 20, 4
+PAGE, GAP = 4096, 32  # Shorter runs of zero pages than this are sent.
 PROGRAM, SENT = Path("build/npu/push/chat"), FOLDER / "sent.json"
 THERE = FOLDER / "there"  # The networks as they are on the phone, linked, so that `update` can tell what changed.
 
@@ -59,9 +60,27 @@ def on_wifi():
     )
 
 
+def by_cable():
+    """Whether adb reaches the phone over USB. Then it does not matter what network the phone is on."""
+    done = subprocess.run([str(phone.ADB), "get-serialno"], capture_output=True, text=True, timeout=30)
+    return done.returncode == 0 and not re.search(r":\d+$|_tcp|unknown", done.stdout.strip())
+
+
+def filled(data):
+    """Where `data` has something other than zeros, as [first, last) in bytes. experts.bits is mostly holes. Written as zeros they
+    would take 7 GB on the phone."""
+    whole = np.frombuffer(data.ljust(-(-len(data) // PAGE) * PAGE, b"\0"), "<u8").reshape(-1, PAGE // 8)
+    some = np.flatnonzero(whole.any(1))
+    if not len(some):
+        return []
+    cuts = np.flatnonzero(np.diff(some) > GAP)
+    return [(int(a) * PAGE, min((int(b) + 1) * PAGE, len(data))) for a, b in zip(some[np.append(0, cuts + 1)], some[np.append(cuts, -1)])]
+
+
 def send(mobile=False, files=None):
     """Copy what is not there yet, four pieces at a time, because one stream is slower. Each piece is checked on arrival
     and noted here, so that a broken transfer goes on where it stopped."""
+    mobile = mobile or by_cable()
     phone.library()
     phone.shell(f"mkdir -p {HERE}")
     _, listing = phone.shell(f"cd {HERE} && ls -l | awk '{{print $NF, $5}}'")
@@ -74,7 +93,7 @@ def send(mobile=False, files=None):
         size, key = f.stat().st_size, f"{f.name} {f.stat().st_mtime_ns}"
         if f.name not in there or key not in noted:
             noted = {k: v for k, v in noted.items() if k.split()[0] != f.name}
-            phone.shell(f"rm -f {HERE}/{f.name}")
+            phone.shell(f"rm -f {HERE}/{f.name} && truncate -s {size} {HERE}/{f.name}")
         have = set(noted.setdefault(key, []))
         jobs += [
             (f, key, at, min(PIECE, size - at))
@@ -87,26 +106,27 @@ def send(mobile=False, files=None):
     def put(job):
         f, key, at, size = job
         if not mobile and not on_wifi():
-            raise ConnectionError("The phone is not on Wi-Fi, so nothing more is sent")
+            raise ConnectionError("The phone is not on Wi-Fi, so nothing more is sent. `send mobile` sends it anyway")
         with f.open("rb") as g:
             g.seek(at)
             data = g.read(size)
-        place, blocks = f"bs=1048576 {{}}={at >> 20}", PIECE >> 20
-        script = (
-            f"cd {HERE} && dd of={f.name} {place.format('seek')} conv=notrunc 2>/dev/null && "
-            f"dd if={f.name} {place.format('skip')} count={blocks} 2>/dev/null | md5sum"
-        )
-        done = subprocess.run(
-            [str(phone.ADB), "shell", script],
-            check=False,
-            input=data,
-            capture_output=True,
-            timeout=300,
-        )
-        if done.stdout.decode().split()[:1] != [hashlib.md5(data).hexdigest()]:
-            raise ConnectionError(
-                f"{f.name} at {at} did not arrive: {done.stderr[-200:]}"
+        for first, last in filled(data):
+            part, skip, count = data[first:last], (at + first) // PAGE, -(-(last - first) // PAGE)
+            script = (
+                f"cd {HERE} && dd of={f.name} bs={PAGE} seek={skip} conv=notrunc 2>/dev/null && "
+                f"dd if={f.name} bs={PAGE} skip={skip} count={count} 2>/dev/null | md5sum"
             )
+            done = subprocess.run(
+                [str(phone.ADB), "shell", script],
+                check=False,
+                input=part,
+                capture_output=True,
+                timeout=300,
+            )
+            if done.stdout.decode().split()[:1] != [hashlib.md5(part).hexdigest()]:
+                raise ConnectionError(
+                    f"{f.name} at {at + first} did not arrive: {done.stderr[-200:]}"
+                )
         return key, at, size
 
     sent = 0
@@ -371,7 +391,10 @@ def compare(want, forced=False):
 if __name__ == "__main__":
     mode, *args = sys.argv[1:] or ["help"]
     if mode == "send":
-        send(args == ["mobile"])
+        try:
+            send(args == ["mobile"])
+        except ConnectionError as e:
+            raise SystemExit(f"stopped: {e}\nThe same command goes on where it stopped.") from None
     elif mode == "wait":
         wait()
     elif mode == "ask":

@@ -44,7 +44,7 @@ Memory decides most of this. The more of a layer's 256 experts are in memory, th
 
 ![Expert 71 is replaced by expert 195. In the load command of the NPU nine address words change, and nothing else.](docs/images/choosing.svg)
 
-The NPU's command list is mapped in our own process. Choosing an expert means writing nine addresses per matrix into it before a run: where its eight streams of weights begin, and where the last one ends. That is twice as fast as Neuron's `GATHER`, which copies. The picture shows [a real program, before and after](results/npu/program.txt). [More](docs/notes.md#choosing-experts-at-run-time)
+The NPU's command list is mapped in the engine's own process. Choosing an expert means writing nine addresses per matrix into it before a run: where its eight streams of weights begin, and where the last one ends. That is twice as fast as Neuron's `GATHER`, which copies. The picture shows [a real program, before and after](results/npu/program.txt). [More](docs/notes.md#choosing-experts-at-run-time)
 
 ### Weights below 4 bits
 
@@ -63,7 +63,7 @@ DeltaNet's state changes with every token. The NPU computes what the tokens read
 * While the NPU runs one layer, the CPU guesses which experts the next one will want and reads them from flash. [Measurements](results/npu/ahead.txt)
 * The drafter DFlash2 proposes up to seven tokens, and one pass checks them all.
 
-There is also [our own code on the vector unit](docs/notes.md#our-own-code-on-the-vector-unit), built with stock clang and hand-encoded vector instructions. The engine does not use it, because writing addresses turned out faster.
+There is also [custom code for the vector unit](docs/notes.md#our-own-code-on-the-vector-unit), built with stock clang and hand-encoded vector instructions. The engine does not use it, because writing addresses turned out faster.
 
 ## Try it
 
@@ -81,19 +81,29 @@ Then some small programs on the phone. Each takes seconds and removes its files 
 ```sh
 .venv/bin/python npu/trial.py edit               # change a constant in the machine code and predict the result
 .venv/bin/python npu/trial.py experts            # original Qwen4 experts on the matrix unit, 6 MB each from Hugging Face
-.venv/bin/python npu/selection.py lanes address gather    # our vector code, then two ways to choose 12 of 48 experts
+.venv/bin/python npu/selection.py lanes address gather    # custom vector code, then two ways to choose 12 of 48 experts
 ```
 
 ### The whole model
 
-This part is not a one-command install. The scripts are the ones I used, over several days, and I have not run them again from an empty folder. Expect some hours, about 65 GB for the original weights and as much again for what is made from them, and about 21 GB on the phone.
+The finished files are on Hugging Face: [charlesnchr/Qwen4-35B-A3B-Dimensity-9500](https://huggingface.co/charlesnchr/Qwen4-35B-A3B-Dimensity-9500). They take 27 GB on the PC and 20 GB on the phone. The difference is empty space, which `send` leaves out.
+
+```sh
+.venv/bin/hf download charlesnchr/Qwen4-35B-A3B-Dimensity-9500 --local-dir build/npu/model
+.venv/bin/python npu/converse.py send            # over Wi-Fi. If it breaks off, run it again and it goes on
+.venv/bin/python npu/converse.py ask 256 200 "Why is the sky blue?"    # up to 256 experts a layer, 200 tokens
+.venv/bin/python npu/converse.py clean           # removes everything from the phone
+```
+
+`npu/app.py start` runs the same engine as a server for other programs on the phone.
+
+### From the original weights
+
+This is how the finished files were made, not a one-command install. I ran the scripts over several days and have not run them again from an empty folder. Expect some hours, about 65 GB for the original weights and as much again for what is made from them.
 
 1. Fetch the weights: `npu/model.py fetch` for Qwen4, [RadixArk/Qwen4-35B-A3B-Dflash2](https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2) for the drafter, and `qwen4_ple.tarkh` from [RTorney/Qwen4-35B-A3B-Tarkh-Mobile-v2](https://huggingface.co/RTorney/Qwen4-35B-A3B-Tarkh-Mobile-v2) for the table of n-grams, into `build/npu/model/tarkh`.
 2. Bring your own calibration texts, as token numbers, in `build/npu/model/texts.json` and `build/npu/model/calib/texts.json`. Mine are not included. `npu/capture.py` records which experts chats pick.
 3. Follow the commands under [The whole model](docs/notes.md#the-whole-model) and [Writing a reply](docs/notes.md#writing-a-reply), then `npu/grams.py`.
-4. `npu/converse.py send`, and then `npu/converse.py ask 256 200 "Why is the sky blue?"`.
-
-`npu/app.py` starts the same engine as a server for other programs on the phone.
 
 ## Before you run it
 
@@ -113,7 +123,8 @@ This is an independent research project. MediaTek has not endorsed it and is not
 * None of MediaTek's libraries, headers or tools are in this repository. `uv sync` downloads their SDK from its public package, under MediaTek's own licence. Read it before you use the SDK. The MIT licence here covers only the code in this repository.
 * It is for MediaTek chips only. The programs run on a phone with a Dimensity 9500, through the MediaTek libraries already on it.
 * The phone stays as it is. It needs no root and no unlocked bootloader, and nothing changes the system's files.
-* Do not share what you build without checking. Built vector programs contain MediaTek's start-up code. Compiled networks come from MediaTek's compiler, so its licence may apply to them.
+* Compiled networks come from MediaTek's compiler, so its licence may apply to them. That includes the ones on Hugging Face, which hold the model's weights and the commands for this chip, and none of MediaTek's libraries.
+* Do not share vector programs that you build. They contain MediaTek's start-up code.
 
 If you work for MediaTek and something here concerns you, please open an issue or write to me. I will answer quickly.
 

@@ -219,10 +219,10 @@ Four things were wrong until 25 December. All results before that have them.
 .venv/bin/python npu/draft.py record && .venv/bin/python npu/draft.py convert   # needs its weights and the replies in build/npu/model/draft
 .venv/bin/python npu/join.py draft
 .venv/bin/python npu/prompt.py nets && .venv/bin/python npu/prompt.py constants && .venv/bin/python npu/prompt.py loads   # after join.py nets
-.venv/bin/python npu/converse.py wait        # 11 GiB to the phone, only over Wi-Fi
-uv run --no-project --with 'tokenizers<1' --with numpy python npu/converse.py ask 168 100 "Why is the sky blue?"
-uv run --no-project --with 'tokenizers<1' --with numpy python npu/converse.py bench 168 100     # six questions, once the phone is cool
-uv run --no-project --with 'tokenizers<1' --with numpy python npu/converse.py theirs 168        # the Snapdragon project's texts
+.venv/bin/python npu/converse.py wait        # 20 GB to the phone, only over Wi-Fi
+.venv/bin/python npu/converse.py ask 168 100 "Why is the sky blue?"
+.venv/bin/python npu/converse.py bench 168 100     # six questions, once the phone is cool
+.venv/bin/python npu/converse.py theirs 168        # the Snapdragon project's texts
 .venv/bin/python npu/converse.py check       # the reply against exact arithmetic
 .venv/bin/python npu/converse.py update      # after a change, sends 0.2 MB for each network and not 30
 ```

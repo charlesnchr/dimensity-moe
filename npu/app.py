@@ -1,6 +1,6 @@
 """The engine as a server for programs on the phone.
 
-usage: uv run --no-project --with numpy python npu/app.py start     start it, and wait until it answers
+usage: .venv/bin/python npu/app.py start     start it, and wait until it answers
        ... npu/app.py stop | state
 
 A small keeper runs as a program of the adb shell and goes on after adb has left. It listens on 127.0.0.1:4190, where only
