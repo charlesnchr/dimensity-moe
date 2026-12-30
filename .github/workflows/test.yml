@@ -14,3 +14,4 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
       - run: uv sync --locked
       - run: .venv/bin/python -m unittest tests.test_npu   # No phone and no NDK here. Tests that need them are skipped.
+      - run: bash npu/host/build.sh   # The part that compiles networks on a PC.
