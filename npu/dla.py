@@ -74,7 +74,9 @@ def payloads(d):
         if kind == "map" and all(y - x == 8 for x, y in body[::2]):
             found = {}
             for (k, _), (x, y) in zip(body[::2], body[1::2]):
-                size = struct.unpack_from("<Q", d, x)[0] if y - x >= 8 else -1
+                if y - x < 8:
+                    continue
+                size = struct.unpack_from("<Q", d, x)[0]
                 if size == y - x - 8:
                     found[struct.unpack_from("<Q", d, k)[0]] = (x + 8, size)
             if len(found) == len(body) // 2:

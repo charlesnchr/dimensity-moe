@@ -521,6 +521,14 @@ class Container(unittest.TestCase):
         self.assertEqual(dla.parse(body, 0, len(body))[0], "vec")
         self.assertIsNone(dla.fields(body, 8, len(body) - 1))
 
+    def test_buffer_needs_a_complete_size_word(self):
+        # One map entry with buffer id 42 and an empty payload.
+        for length in range(9):
+            data = struct.pack("<QIQI", 1, 8, 42, length) + bytes(length)
+            with self.subTest(length=length):
+                expected = [{42: (len(data), 0)}] if length == 8 else []
+                self.assertEqual(dla.payloads(data), expected)
+
 
 class Huffman(unittest.TestCase):
     """The format for weights below 4 bits, against MediaTek's compiler and against itself."""
